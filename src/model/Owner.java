@@ -2,10 +2,16 @@ package model;
 
 public class Owner {
 
+    private final String ownerId;
     private final String name;
 
-    public Owner(String name) {
+    public Owner(String ownerId, String name) {
+        this.ownerId = ownerId;
         this.name = name;
+    }
+
+    public String getOwnerId() {
+        return ownerId;
     }
 
     public String getName() {
@@ -14,6 +20,6 @@ public class Owner {
 
     @Override
     public String toString() {
-        return "Owner{name='" + name + "'}";
+        return ownerId + " - " + name;
     }
 }

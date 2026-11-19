@@ -8,18 +8,18 @@ The project is built in plain Java to demonstrate how object-oriented design, co
 
 The repository currently contains the first version of the owner registration module. You can:
 
-- Register owners by entering their names.
-- List the owners added during the current session.
+- Register an owner by name and see the assigned ID immediately, such as `OWN-1`.
+- List registered owners with their IDs and find an owner by ID.
 - See a message when the owner list is empty.
 - Get feedback for blank names and invalid menu choices.
 
-Owner records are kept in memory and reset when the application closes. The next step is to give each owner a unique ID, add contact details and lookup, and use that ID to link vehicles to their owners.
+Owner records and the ID counter reset when the application closes. The next step is to register vehicles against existing owner IDs.
 
 ## Planned features
 
 | Module | Planned functionality |
 |---|---|
-| Owner and vehicle registration | Generate owner IDs, validate contact details, search owners, and register cars, buses, and trucks. Reject duplicate vehicle registration numbers and filter vehicles by owner or category. |
+| Owner and vehicle registration | Validate contact details, add partial owner search, and register cars, buses, and trucks. Reject duplicate vehicle registration numbers and filter vehicles by owner or category. |
 | Wallets and tags | Create and recharge wallets, track balances in whole paise, link one tag per vehicle, and allow tags to be blocked or reactivated. The vehicle and its linked wallet must belong to the same owner. |
 | Toll plazas, lanes, and rates | Configure plazas and lanes, verify that a lane belongs to its plaza, and set toll rates by plaza and vehicle category. |
 | Toll payments and receipts | Validate the tag and passage details, calculate the toll, and record the outcome. Insufficient funds should leave the balance unchanged. Repeating the same passage ID with the same details should return the original result without charging twice. |
@@ -67,7 +67,7 @@ java -cp bin app.TagNexApplication
    }
    ```
 
-Choose `1` to add an owner, `2` to list owners, or `0` to exit.
+Choose `1` to add an owner, `2` to list owners, `3` to find an owner by ID, or `0` to exit.
 
 ## Current source layout
 
