@@ -6,20 +6,23 @@ The project is built in plain Java to demonstrate how object-oriented design, co
 
 ## Current milestone
 
-The repository currently contains the first version of the owner registration module. You can:
+The repository currently includes owner and vehicle registration. You can:
 
 - Register an owner by name and see the assigned ID immediately, such as `OWN-1`.
 - List registered owners with their IDs and find an owner by ID.
+- Register a car, bus, or truck against an existing owner ID.
+- List registered vehicles with their category and owner ID.
+- Get feedback for unknown owners, duplicate or invalid registration numbers, and unsupported vehicle categories.
 - See a message when the owner list is empty.
 - Get feedback for blank names and invalid menu choices.
 
-Owner records and the ID counter reset when the application closes. The next step is to register vehicles against existing owner IDs.
+Owner and vehicle records are stored in memory and reset when the application closes. The next step is to add owner contact details, vehicle lookup, and filters by owner and vehicle category.
 
 ## Planned features
 
 | Module | Planned functionality |
 |---|---|
-| Owner and vehicle registration | Validate contact details, add partial owner search, and register cars, buses, and trucks. Reject duplicate vehicle registration numbers and filter vehicles by owner or category. |
+| Owner and vehicle registration | Validate contact details, add partial owner search, look up vehicles by registration number, and filter vehicles by owner or category. |
 | Wallets and tags | Create and recharge wallets, track balances in whole paise, link one tag per vehicle, and allow tags to be blocked or reactivated. The vehicle and its linked wallet must belong to the same owner. |
 | Toll plazas, lanes, and rates | Configure plazas and lanes, verify that a lane belongs to its plaza, and set toll rates by plaza and vehicle category. |
 | Toll payments and receipts | Validate the tag and passage details, calculate the toll, and record the outcome. Insufficient funds should leave the balance unchanged. Repeating the same passage ID with the same details should return the original result without charging twice. |
@@ -67,7 +70,14 @@ java -cp bin app.TagNexApplication
    }
    ```
 
-Choose `1` to add an owner, `2` to list owners, `3` to find an owner by ID, or `0` to exit.
+| Option | Action |
+|---|---|
+| `1` | Add an owner and receive an owner ID. |
+| `2` | List owners. |
+| `3` | Find an owner by ID. |
+| `4` | Register a vehicle using an owner ID, registration number, and category. |
+| `5` | List vehicles. |
+| `0` | Exit. |
 
 ## Current source layout
 
@@ -75,4 +85,7 @@ Choose `1` to add an owner, `2` to list owners, `3` to find an owner by ID, or `
 |---|---|
 | `src/app/TagNexApplication.java` | Starts the application, displays the menu, and reads terminal input. |
 | `src/model/Owner.java` | Represents a registered owner. |
+| `src/model/Vehicle.java` | Defines the registration number, owner ID, and category shared by all vehicle types. |
+| `src/model/Car.java`, `Bus.java`, and `Truck.java` | Supply the category for each vehicle type. |
 | `src/service/OwnerService.java` | Creates, stores, and lists owners during the session. |
+| `src/service/VehicleService.java` | Validates, stores, and lists vehicles during the session. |
