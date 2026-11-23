@@ -2,7 +2,6 @@ package app;
 
 import java.util.List;
 import java.util.Scanner;
-
 import model.Money;
 import model.Owner;
 import model.Tag;
@@ -17,6 +16,7 @@ import service.TagService;
 import service.VehicleService;
 import service.WalletService;
 import storage.InMemoryStore;
+import model.Transaction;
 
 public class TagNexApplication {
 
@@ -146,6 +146,9 @@ public class TagNexApplication {
             System.out.println("4. Issue FASTag to vehicle");
             System.out.println("5. List all FASTags");
             System.out.println("6. Change Tag status (ACTIVE / BLOCKED)");
+            System.out.println("7. View wallet transaction history");
+            System.out.println("8. View wallets by owner");
+            System.out.println("9. View low-balance wallets");
             System.out.println("0. Back to Main Menu");
             System.out.print("Enter your choice: ");
 
@@ -235,6 +238,86 @@ public class TagNexApplication {
                         System.out.println("Tag " + tagId + " status updated to " + status);
                     } catch (IllegalArgumentException ex) {
                         System.out.println("Invalid status. Choose either ACTIVE or BLOCKED.");
+                    } catch (Exception ex) {
+                        System.out.println("Error: " + ex.getMessage());
+                    }
+                }
+                case "7" -> {
+                    System.out.print("Enter Wallet ID: ");
+
+                    if (!scanner.hasNextLine()) return;
+
+                    String walletId = scanner.nextLine().trim();
+
+                    try {
+                        List<Transaction> transactions = walletService.history(walletId);
+
+                        if (transactions.isEmpty()) {
+                            System.out.println("No transactions found for this wallet.");
+                        } else {
+                            System.out.println("\n===== WALLET TRANSACTION HISTORY =====");
+
+                            for (Transaction transaction : transactions) {
+                                System.out.println("----------------------------------");
+                                System.out.println("Transaction ID: " + transaction.getTransactionId());
+                                System.out.println("Amount: " + Money.format(transaction.getAmount()));
+                                System.out.println("Balance After: " + Money.format(transaction.getBalanceAfter()));
+                                System.out.println("Status: " + transaction.getStatus());
+                                System.out.println("Date/Time: " + transaction.getTimestamp());
+                            }
+                        }
+
+                    } catch (Exception ex) {
+                        System.out.println("Error: " + ex.getMessage());
+                    }
+                }
+                case "8" -> {
+                    System.out.print("Enter Owner ID: ");
+
+                    if (!scanner.hasNextLine()) return;
+
+                    String ownerId = scanner.nextLine().trim();
+
+                    List<Wallet> wallets = walletService.byOwner(ownerId);
+
+                    if (wallets.isEmpty()) {
+                        System.out.println("No wallets found for this owner.");
+                    } else {
+                        System.out.println("\n===== OWNER WALLETS =====");
+
+                        for (Wallet wallet : wallets) {
+                            System.out.println("--------------------------------");
+                            System.out.println("Wallet ID: " + wallet.getWalletId());
+                            System.out.println("Owner ID: " + wallet.getOwnerId());
+                            System.out.println("Balance: " + Money.format(wallet.getBalance()));
+                        }
+                    }
+                }
+                case "9" -> {
+                    System.out.print("Enter balance threshold in Rs: ");
+
+                    if (!scanner.hasNextLine()) return;
+
+                    String amountStr = scanner.nextLine().trim();
+
+                    try {
+                        long threshold = Money.parse(amountStr);
+
+                        List<Wallet> wallets = walletService.lowBalance(threshold);
+
+                        if (wallets.isEmpty()) {
+                            System.out.println("No low-balance wallets found.");
+                        } else {
+                            System.out.println("\n===== LOW BALANCE WALLETS =====");
+
+                            for (Wallet wallet : wallets) {
+                                System.out.println("--------------------------------");
+                                System.out.println("Wallet ID: " + wallet.getWalletId());
+                                System.out.println("Owner ID: " + wallet.getOwnerId());
+                                System.out.println("Balance: " + Money.format(wallet.getBalance()));
+                            }
+                        }
+
                     } catch (Exception ex) {
                         System.out.println("Error: " + ex.getMessage());
                     }

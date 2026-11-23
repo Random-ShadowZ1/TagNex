@@ -2,6 +2,8 @@ package service;
 
 import model.RecordNotFoundException;
 import model.Wallet;
+import model.RechargeTransaction;
+import model.Transaction;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -58,7 +60,22 @@ public class WalletService {
 
         Wallet wallet = find(walletId);
 
+        // Recharge wallet
         wallet.credit(amount);
+
+        // Create recharge transaction
+        String transactionId = "TXN-" + (store.getTransactions().size() + 101);
+
+        RechargeTransaction transaction = new RechargeTransaction(
+                transactionId,
+                walletId,
+                amount,
+                wallet.getBalance(),
+                "SUCCESS"
+        );
+
+        // Save transaction
+        store.addTransaction(transaction);
 
         return wallet;
     }
@@ -71,6 +88,23 @@ public class WalletService {
 
             if (wallet.getBalance() < threshold) {
                 result.add(wallet);
+            }
+        }
+
+        return result;
+    }
+
+    public List<Transaction> history(String walletId) {
+
+        // Check whether wallet exists
+        find(walletId);
+
+        List<Transaction> result = new ArrayList<>();
+
+        for (Transaction transaction : store.getTransactions()) {
+
+            if (transaction.getWalletId().equals(walletId)) {
+                result.add(transaction);
             }
         }
 
