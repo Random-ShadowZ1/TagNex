@@ -1,11 +1,14 @@
-package model;
+package service;
+
+import model.RecordNotFoundException;
+import model.Wallet;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 
 public class WalletService {
-    private HashMap<String, Wallet> wallets;
+    private final HashMap<String, Wallet> wallets;
     public WalletService(){
         wallets = new HashMap<>();
     }
