@@ -1,266 +1,1479 @@
-# TagNex - Electronic Toll Collection Simulator
+# TagNex — Electronic Toll Collection Simulator
 
-TagNex is an enterprise-grade Java console application simulating an automated Electronic Toll Collection (ETC) and FASTag management ecosystem. Designed around standard Object-Oriented Programming (OOP) principles, clean layered architecture, and thread-safe data structures, TagNex models the complete lifecycle of vehicle registration, prepaid wallet accounting, digital FASTag issuance, toll plaza rate computation, and concurrent passage processing.
+TagNex is a Java console application that simulates an automated **Electronic Toll Collection (ETC)** and **FASTag management system**.
 
----
+The project models the complete lifecycle of:
 
-## 1. Project Evaluation Phases (Curriculum Mapping)
+- Owner and vehicle registration
+- Prepaid wallet creation and recharge
+- FASTag issuance and status management
+- Toll plaza and lane configuration
+- Category-based toll rate calculation
+- Toll payment processing
+- Transaction recording
+- Replay/idempotency protection
+- Concurrent toll passage processing
+- Revenue and transaction reporting
 
-Inspired by the academic evaluation framework (as seen in the reference Banking Management System), TagNex is structured across two distinct evaluation phases:
-
-### Phase 1: Core Java, Collections, OOP & Concurrency (Current Evaluation - CE-1 & CE-2)
-- **Object-Oriented Design:** Inheritance (`Vehicle -> Car, Bus, Truck`), Polymorphism, Encapsulation, and Abstraction (`PaymentProcessor`, `Transaction`).
-- **Collections Framework:** Canonical `LinkedHashMap` for predictable order, `HashSet` for uniqueness, `ArrayList` for transactional ledgers, and `Comparable` for vehicle sorting.
-- **Robust Exception Handling:** Hierarchy of unchecked custom domain exceptions (`InsufficientBalanceException`, `InvalidInputException`, `RecordNotFoundException`, `TagInactiveException`).
-- **High-Precision Finance:** Exact decimal-to-paise conversion (`Money.java`) eliminating IEEE 754 floating-point drift.
-- **Wallet & FASTag Operations:** Create and recharge wallets, view balances and wallet history, find wallets by owner or low balance, issue FASTags to vehicles, and manage tag status.
-- **Multithreading & Synchronization:** Concurrent lane simulations using `Runnable`, `Thread.start()`, `Thread.join()`, and `synchronized` monitor locks preventing race conditions.
-- **In-Memory Storage:** Centralized, thread-safe session store (`InMemoryStore`) managing entities without database overhead.
-
-### Phase 2: Persistence, Streams & Enterprise Tooling (Next Evaluation - CE-3 & CE-4)
-- **JDBC & Relational Database:** MySQL persistence layer replacing in-memory maps with DAOs (`OwnerDAO`, `VehicleDAO`, `WalletDAO`, `TransactionDAO`).
-- **File I/O & Audit Export:** CSV export for daily transactions, wallet statements, and backup files (`FileHandler`).
-- **Modern Java APIs:** Java Stream API and Lambda expressions (`.stream().filter().sorted().collect()`) for analytics and audit reporting.
+TagNex is built using standard **Java, Object-Oriented Programming, Collections, Exception Handling, Layered Architecture, and Multithreading** without requiring an external framework.
 
 ---
 
-## 2. Architecture & Domain Rules
+## Features
 
-TagNex enforces real-world FASTag and tolling business constraints:
+### Owner Management
 
-```
-[Owner] 1 ──────── 0..* [Vehicle]
-   │                         │ 1
-   │ 1                       │
-   ▼                         ▼ 1
-[Wallet] 1 ──────── 0..*   [Tag] (FASTag)
-```
+- Register vehicle owners
+- Generate unique owner IDs
+- Store owner information
+- Find owners by ID
+- List registered owners
+- Associate multiple vehicles and wallets with an owner
 
-1. **Owner-Vehicle-Wallet Linkage:**
-   - Vehicles and wallets are associated with an owner ID; one owner can be associated with multiple Vehicles and Wallets.
-   - A FASTag binds a single Vehicle to a specific Wallet.
-   - **Ownership Integrity:** A FASTag can *only* be issued if the linked Vehicle and the designated Wallet belong to the **exact same Owner**. Cross-owner funding is strictly rejected.
-   - Duplicate FASTag issuance for a vehicle is rejected. Tags can be `ACTIVE` or `BLOCKED`; service methods support lookup by tag ID or vehicle registration.
-2. **Exact Paise Financial Accounting:**
-   - All internal wallet balances, recharges, and toll amounts are stored as `long` integer paise (1 INR = 100 paise).
-   - Decimal inputs (e.g. `150.50`) are parsed via `BigDecimal` into exact paise (`15050`), preventing balance degradation.
-   - Successful wallet recharges are recorded in the shared transaction store. Transaction records include the transaction ID, wallet ID, amount, balance after the transaction, status, and timestamp.
-3. **Wallet Queries:** Wallets can be listed, filtered by owner ID, and checked against a caller-supplied low-balance threshold. Wallet history returns the stored transactions for that wallet.
-4. **Registration & Normalization:**
-   - Vehicle registration numbers are validated using strict alphanumeric patterns (`[A-Z0-9-]{5,15}`) and stored in normalized uppercase without internal spaces.
-5. **Idempotency & Replay Protection:**
-   - Passage IDs uniquely identify toll events. A duplicate passage request with identical details returns the previously recorded receipt without charging the wallet twice. Conflicting requests under an existing passage ID are rejected.
+### Vehicle Management
 
----
+TagNex supports multiple vehicle categories:
 
-## 3. Multithreading in TagNex: Role, Architecture & Concurrency
+- `CAR`
+- `BUS`
+- `TRUCK`
 
-### Why Multithreading is Essential
-In an automated toll plaza, multiple vehicles pass through separate lanes simultaneously. If two vehicles funded by the same wallet cross different lanes at the exact same millisecond, both worker threads attempt to read and deduct from that single wallet concurrently.
+Features include:
 
-### The Race Condition Problem
-Consider a shared wallet with an initial balance of **₹100**:
-- **Vehicle A** requests **₹80** toll at Lane 1.
-- **Vehicle B** requests **₹80** toll at Lane 2 at the exact same moment.
+- Vehicle registration
+- Duplicate registration prevention
+- Owner-vehicle association
+- Vehicle lookup
+- Vehicle listing
+- Category-based identification
+- Registration number normalization
 
-```
-Without Synchronization:
-Thread 1 (Lane 1): Reads balance = ₹100 ────> Approves debit (100 >= 80) ────> Writes balance = ₹20
-Thread 2 (Lane 2): Reads balance = ₹100 ────> Approves debit (100 >= 80) ────> Writes balance = -₹60 (OVERDRAFT BUG!)
-```
-
-### The TagNex Solution
-TagNex implements strict monitor synchronization:
-1. **Worker Threads (`TollTask` implements `Runnable`):** Each passage is dispatched as an independent task that executes within a named Java `Thread`.
-2. **Monitor Locking (`synchronized`):**
-   - The payment coordinator acquires the `Tag` monitor, verifies its `ACTIVE` state, and then acquires the `Wallet` monitor.
-   - **Thread 1** acquires the wallet lock, debits ₹80 (leaving ₹20), and returns `SUCCESS`.
-   - **Thread 2** waits for the lock, acquires it, sees the remaining balance is ₹20 (< ₹80), and triggers an `InsufficientBalanceException`. No overdraft occurs; outcome is recorded as `FAILED`.
-3. **Thread Join & Visibility:** The simulation coordinator invokes `start()` on both threads and then calls `join()`, ensuring all worker mutations are visible to the main console before printing the final receipt.
+Vehicle registration numbers are validated using a defined alphanumeric format and stored in normalized uppercase form.
 
 ---
 
-## 4. Viva Preparation & Code Ownership Breakdown
+## Wallet Management
 
-To ensure equal difficulty, technical depth, and clear ownership during viva examinations, the codebase is segregated across all four team members:
+Each owner can have one or more prepaid wallets.
 
-```
-┌────────────────────────────────────────────────────────────────────────┐
-│                        TAGNEX MODULE OWNERSHIP                         │
-├──────────────────┬──────────────────┬─────────────────┬────────────────┤
-│     LOVISH       │      AARZOO      │     KHWAISH     │     PIYUSH     │
-│  Registration &  │   Wallets, Tags  │   Toll Rates &  │ Infrastructure,│
-│   Architecture   │ & Multithreading │  Payment Engine │  Store & Stats │
-└──────────────────┴──────────────────┴─────────────────┴────────────────┘
-```
+Wallet functionality includes:
 
-### 👤 Lovish - Registration & Architecture Lead
-- **Primary Source Files:**
-  - `src/model/Owner.java`
-  - `src/model/Vehicle.java` (Abstract superclass, `Comparable` implementation)
-  - `src/model/Car.java`, `Bus.java`, `Truck.java` (Concrete subtypes)
-  - `src/service/OwnerService.java`
-  - `src/service/VehicleService.java`
-  - `src/util/IdGenerator.java` *(Upcoming: thread-safe synchronized session counter)*
-  - `src/app/TagNexApplication.java` *(Main application coordinator)*
-- **Key OOP Concepts to Defend in Viva:**
-  - Runtime Polymorphism & Dynamic Dispatch: Abstract `Vehicle` reference selecting category overrides.
-  - Natural Ordering: `Comparable<Vehicle>` sorting registered vehicles by registration number.
-  - Input Validation: Regex-based vehicle registration normalization.
+- Create wallet
+- Recharge wallet
+- Check balance
+- List wallets
+- Find wallets by owner
+- Find low-balance wallets
+- View wallet transaction history
 
----
+All wallet balances are maintained using integer **paise** rather than floating-point values.
 
-### 👤 Aarzoo - Financial Accounting & Concurrency Lead
-- **Primary Source Files:**
-  - `src/model/Wallet.java` (Thread-safe debit/credit mutations)
-  - `src/model/Tag.java` & `src/model/TagStatus.java`
-  - `src/model/Money.java` (High-precision integer-paise arithmetic)
-  - `src/model/InsufficientBalanceException.java`, `InvalidInputException.java`, `RecordNotFoundException.java`
-  - `src/service/WalletService.java`
-  - `src/service/TagService.java`
-  - `src/model/RechargeTransaction.java` (Recharge entries in the shared transaction store)
-  - `src/thread/TollTask.java` & `src/thread/TollSimulation.java` *(Upcoming: Multithreading)*
-- **Key OOP Concepts to Defend in Viva:**
-  - Wallet & FASTag Services: Recharge history, owner and low-balance wallet queries, ownership validation, duplicate-tag prevention, and status changes.
-  - Financial Precision: Integer-paise accounting with `BigDecimal` input conversion.
-  - Domain Exception Design: Checked vs unchecked exceptions and financial bounds checking.
-
----
-
-### 👤 Khwaish - Toll Operations & Business Engine Lead
-- **Primary Source Files:**
-  - `src/model/TollRequest.java`: Stores passage ID, tag ID, plaza ID and lane ID.
-  - `src/model/TollRate.java`: Represents toll rates for vehicle categories.
-  - `src/model/TollReceipt.java`: Represents toll payment receipts and supports fresh and replay receipts.
-  - `src/model/TollTransaction.java`: Stores toll transaction information.
-  - `src/service/PaymentProcessor.java`: Interface defining the payment processing contract.
-  - `src/service/TollRateService.java`: Calculates toll charges based on plaza and vehicle category.
-  - `src/service/TollPaymentService.java`: Handles toll request processing, validation, duplicate passage detection, wallet deduction and transaction recording.
-  - `src/model/TagInactiveException.java`: Handles inactive FASTag-related errors.
-  - `src/UI/TollMenu.java`: Provides the toll console menu, normal passage processing, plaza configuration options, and integration of concurrent simulation options.
-- **Key OOP Concepts to Defend in Viva:**
-  - Interface abstraction: Defines a clear payment processing contract via `PaymentProcessor`.
-  - Constructor overloading in TollReceipt: Accommodates both standard passage receipts and replay receipts.
-  - Duplicate passage detection and replay protection: Prevents double deductions by recognizing existing passage IDs.
-  - Exception handling: Manages inactive tag states and validations with `TagInactiveException`.
-  - Synchronized payment processing: Ensures thread safety during balance deductions and transaction logging.
-  - Integration of toll operations with the console menu: Wires toll processing, configuration, and simulation into `TollMenu`.
-
----
-
-### 👤 Piyush - Infrastructure, Storage & Analytics Lead
-- **Primary Source Files:**
-  - `src/model/TollPlaza.java` & `src/model/TollLane.java`
-  - `src/model/Transaction.java` & `src/model/TransactionStatus.java`
-  - `src/service/PlazaService.java`
-  - `src/storage/InMemoryStore.java` (Thread-safe canonical entity registry)
-  - `src/util/InputReader.java` (Shared console input parser)
-  - `src/service/ReportService.java` *(Upcoming: Revenue aggregations)*
-  - `src/util/DemoData.java` *(Upcoming: Pre-seeded demonstration fixtures)*
-- **Key OOP Concepts to Defend in Viva:**
-  - Encapsulation & Defensive Copying: `InMemoryStore` publishing structural snapshots to protect internal maps.
-  - Collections Strategy: `LinkedHashMap` for insertion preservation vs `TreeMap` for sorted revenue statistics.
-  - Robust Console I/O: Handling `Scanner` tokenization, numeric retries, and clean EOF termination.
-
----
-
-## 5. Execution Gameplan & File Structuring Strategy
-
-### The Structuring Rule: "Logic First, Packaging Second"
-Currently, domain exceptions and utility helpers reside inside `src/model/` so that active development branches compile cleanly without breaking teammate imports.
-
-### Execution Milestones:
-
-```
-[Step 1: Current State] ──> [Step 2: Core Services] ──> [Step 3: Clean Packaging] ──> [Step 4: Final Viva Rehearsal]
-• Owners & Vehicles        • Khwaish: TollPaymentService  • Move exceptions -> exception/  • Run seeded DemoData
-• Wallets & Tags           • Aarzoo: TollSimulation       • Move Money/Reader -> util/    • Rehearse thread trace
-• Plazas & Lanes           • Piyush: ReportService        • Split UI -> src/ui/           • Verify all rubrics
-```
-
-1. **Step 1 (Accomplished):** Initial integration of Owners, Vehicles, Wallets, Tags, and Plazas inside `TagNexApplication.java`.
-2. **Step 2 (Active Development):**
-   - Khwaish completes `TollRateService` and `TollPaymentService`.
-   - Piyush adds `Owner`/`Vehicle` to `InMemoryStore` and creates `ReportService` + `DemoData`.
-   - Aarzoo's wallet recharge ledger is integrated; `TollSimulation` (Multithreading) remains planned.
-3. **Step 3 (Coordinated Refactoring - Recommended Integration Point):**
-   - Once all logic compiles, perform a single 10-minute structural reorganization:
-     - Relocate exceptions to `src/exception/`
-     - Relocate `Money.java` and `InputReader.java` to `src/util/`
-     - Move threads to `src/thread/`
-     - Separate console menus into `src/ui/` (`RegistrationMenu`, `WalletTagMenu`, `TollMenu`, `ReportMenu`).
-4. **Step 4 (Final Evaluation Rehearsal):**
-   - Execute the standard seed scenario (`DemoData`), run concurrent thread simulations, and verify report aggregations.
-
----
-
-## 6. How to Run the Application
-
-### Requirements
-- **JDK 17** or newer.
-- Working `java` and `javac` commands on PATH.
-
-### Option 1: Terminal (Command Line)
-From the project root (`TagNex Main`), compile and launch:
-
-```powershell
-# Compile all source files into bin directory
-javac -d bin -sourcepath src src/app/TagNexApplication.java
-
-# Launch the console application
-java -cp bin app.TagNexApplication
-```
-
-### Option 2: Visual Studio Code (F5 / Run Button)
-1. Open `src/app/TagNexApplication.java`.
-2. Press `F5` (or click **Run** above the `main` method).
-3. If using Code Runner, verify `.vscode/settings.json` has `runInTerminal: true`:
-   ```json
-   {
-     "code-runner.runInTerminal": true,
-     "code-runner.executorMap": {
-       "java": "cd \"$workspaceRoot\"; javac -d bin -sourcepath src src/app/TagNexApplication.java; java -cp bin app.TagNexApplication"
-     }
-   }
-   ```
-
----
-
-## 7. Interactive Menu & Current Testing Workflow
+For example:
 
 ```text
-=================================
-        TagNex Main Menu
-=================================
-1. Owners & Vehicles
-2. Wallets & FASTags
-3. Toll Infrastructure (Plazas & Lanes)
-0. Exit
+₹150.50
+↓
+15050 paise
 ```
 
-The **Wallets & FASTags** submenu provides these options:
+This prevents floating-point precision problems during financial calculations.
+
+---
+
+## FASTag Management
+
+A FASTag connects a vehicle to a wallet.
+
+The system supports:
+
+- FASTag issuance
+- FASTag lookup
+- Vehicle-to-tag association
+- Wallet-to-tag association
+- Active/blocked status
+- Duplicate tag prevention
+- Ownership validation
+
+A FASTag can only be issued when the vehicle and wallet belong to the **same owner**.
+
+### Tag States
 
 ```text
-1. Create wallet for owner
-2. Recharge wallet
-3. List all wallets
-4. Issue FASTag to vehicle
-5. List all FASTags
-6. Change Tag status (ACTIVE / BLOCKED)
-7. View wallet transaction history
-8. View wallets by owner
-9. View low-balance wallets
-0. Back to Main Menu
+ACTIVE
+BLOCKED
 ```
 
-### Complete End-to-End Test Sequence:
-1. **Register Owner:** Menu `1` -> `1`, enter `Aarav Sharma`. System assigns ID `OWN-1`.
-2. **Register Vehicle:** Menu `1` -> `4`, enter Owner ID `OWN-1`, registration `PB03AB1234`, category `CAR`.
-3. **Create Wallet:** Return to Main (`0`), Menu `2` -> `1`, enter Owner ID `OWN-1`. System assigns `WAL-101`.
-4. **Recharge Wallet:** Menu `2` -> `2`, enter `WAL-101`, amount `500`. Balance updates to `Rs. 500.00`.
-5. **Issue FASTag:** Menu `2` -> `4`, enter registration `PB03AB1234` and Wallet ID `WAL-101`. The system verifies matching ownership and generates `TAG-101`.
-6. **Configure Plaza & Lane:** Menu `3` -> `1`, add Plaza `P1` (`Delhi Expressway`). Menu `3` -> `2`, add Lane `L1` under `P1`.
-7. **Inspect Hierarchy:** Menu `3` -> `3` to inspect configured plazas and assigned lanes.
-8. **View Wallet History:** Menu `2` -> `7`, enter `WAL-101`. Recharge and toll transaction details are shown when present.
-9. **View Owner Wallets:** Menu `2` -> `8`, enter `OWN-1` to list that owner's wallets and balances.
-10. **Check Low Balances:** Menu `2` -> `9`, enter a threshold (for example, `100`) to list wallets below it.
+A blocked FASTag cannot be used for a new toll payment.
+
+---
+
+## Toll Infrastructure
+
+TagNex models a toll-plaza infrastructure consisting of:
+
+```text
+Toll Plaza
+    │
+    ├── Toll Lane
+    ├── Toll Lane
+    └── Toll Lane
+```
+
+The system supports:
+
+- Adding toll plazas
+- Adding lanes
+- Listing plazas
+- Listing lanes
+- Finding plazas
+- Finding lanes
+- Verifying lane membership
+- Configuring toll rates
+
+Example:
+
+```text
+P1 - Delhi Expressway
+ ├── L1
+ └── L2
+
+P2 - Chandigarh Highway
+ ├── L3
+ └── L4
+```
+
+---
+
+## Toll Rate Management
+
+Toll charges are calculated according to:
+
+```text
+Plaza + Vehicle Category
+```
+
+Example:
+
+| Plaza | CAR | BUS | TRUCK |
+|---|---:|---:|---:|
+| P1 | ₹80 | ₹160 | ₹240 |
+| P2 | ₹100 | ₹200 | ₹300 |
+
+The system stores rates using a plaza/category combination and retrieves the appropriate rate during toll processing.
+
+---
+
+## Toll Payment Processing
+
+A toll request contains information such as:
+
+- Passage ID
+- FASTag ID
+- Plaza ID
+- Lane ID
+
+The payment workflow is:
+
+```text
+Toll Request
+      │
+      ▼
+Validate Passage
+      │
+      ▼
+Find FASTag
+      │
+      ▼
+Check Tag Status
+      │
+      ▼
+Find Vehicle
+      │
+      ▼
+Find Wallet
+      │
+      ▼
+Validate Plaza & Lane
+      │
+      ▼
+Calculate Toll
+      │
+      ▼
+Debit Wallet
+      │
+      ▼
+Record Transaction
+      │
+      ▼
+Generate Receipt
+```
+
+A successful payment produces a detailed toll receipt containing the relevant passage, wallet, plaza, lane, amount, status, and resulting balance information.
+
+---
+
+# Replay Protection & Idempotency
+
+Each toll passage is identified by a unique **passage/transaction ID**.
+
+TagNex prevents accidental duplicate charging.
+
+### First Request
+
+```text
+Passage ID: TXN-101
+Amount: ₹80
+
+Wallet:
+₹500 → ₹420
+
+Result:
+SUCCESS
+```
+
+### Identical Replay
+
+If the same passage request is submitted again:
+
+```text
+Passage ID: TXN-101
+Same details
+```
+
+The previously recorded result is returned.
+
+The wallet is **not charged again**.
+
+### Conflicting Replay
+
+If the same passage ID is reused with different request details, the system rejects the conflicting request rather than silently processing it as a new transaction.
+
+This provides protection against duplicate toll deductions.
+
+---
+
+# Multithreading & Concurrency
+
+Toll plazas naturally support concurrent activity because multiple lanes can process vehicles simultaneously.
+
+TagNex demonstrates this using Java threads.
+
+## Example Race Condition
+
+Suppose a wallet contains:
+
+```text
+₹100
+```
+
+Two vehicles simultaneously attempt to pay:
+
+```text
+Vehicle A → ₹80
+Vehicle B → ₹80
+```
+
+Without synchronization, both threads could potentially read the same original balance and approve both deductions.
+
+This could produce an invalid negative balance.
+
+---
+
+## TagNex Synchronization
+
+TagNex uses Java's `synchronized` mechanism to protect critical operations.
+
+Conceptually:
+
+```text
+Thread 1
+   │
+   ├── Lock Wallet
+   ├── Check Balance
+   ├── Debit ₹80
+   └── Balance = ₹20
+              │
+              ▼
+         Release Lock
+
+Thread 2
+   │
+   ├── Wait for Wallet Lock
+   ├── Acquire Lock
+   ├── Check Balance
+   ├── ₹20 < ₹80
+   └── Payment FAILED
+```
+
+Therefore:
+
+```text
+Initial Balance = ₹100
+Successful Payment = ₹80
+Failed Payment = ₹80
+Final Balance = ₹20
+```
+
+No overdraft occurs.
+
+---
+
+## Thread Execution
+
+Concurrent toll processing uses Java's standard threading model:
+
+```java
+Runnable
+   ↓
+Thread
+   ↓
+start()
+   ↓
+Concurrent execution
+   ↓
+join()
+   ↓
+Wait for workers
+```
+
+Worker threads perform the payment operation while the main console thread remains responsible for user interaction.
+
+This separation prevents worker threads from competing for console input.
+
+---
+
+# In-Memory Storage
+
+TagNex uses a centralized `InMemoryStore` as the application's session-level data store.
+
+The store maintains entities such as:
+
+```text
+Owners
+Vehicles
+Wallets
+Tags
+Toll Plazas
+Toll Lanes
+Toll Rates
+Transactions
+Processed Toll Passages
+```
+
+The store uses Java Collections internally.
+
+### Main Collection Types
+
+| Collection | Purpose |
+|---|---|
+| `LinkedHashMap` | Entity storage with predictable insertion order |
+| `HashMap` | Fast lookup and passage indexing |
+| `HashSet` | Unique tagged-vehicle tracking |
+| `ArrayList` | Transaction ledger |
+| `TreeMap` | Sorted report aggregation |
+
+The store exposes collection snapshots instead of exposing its internal collection objects directly.
+
+For example:
+
+```java
+return new ArrayList<>(owners.values());
+```
+
+This prevents callers from directly modifying the store's internal collection structure.
+
+---
+
+# Transaction Ledger
+
+All financial activity is represented through the transaction hierarchy.
+
+The base abstraction is:
+
+```text
+Transaction
+    │
+    ├── RechargeTransaction
+    │
+    └── TollTransaction
+```
+
+A transaction stores information such as:
+
+- Transaction ID
+- Wallet ID
+- Amount
+- Balance after transaction
+- Status
+- Timestamp
+
+This provides a common structure for wallet and toll financial records.
+
+---
+
+# Reporting & Analytics
+
+TagNex includes reporting functionality based on the transaction ledger.
+
+Available reports include:
+
+### System Summary
+
+Provides information such as:
+
+- Total transactions
+- Successful tolls
+- Failed tolls
+- Total toll collection
+
+### Plaza Collections
+
+Calculates successful toll revenue grouped by plaza.
+
+Example:
+
+```text
+P1 → ₹8,000
+P2 → ₹5,400
+```
+
+### Category Collections
+
+Calculates successful toll revenue based on vehicle category.
+
+Example:
+
+```text
+CAR   → ₹3,500
+BUS   → ₹4,800
+TRUCK → ₹5,100
+```
+
+### Wallet History
+
+Displays transactions belonging to a specific wallet in reverse chronological order.
+
+### Toll History
+
+Supports filtering by:
+
+- Plaza
+- FASTag
+- Status
+
+Blank filters can be used to represent "all".
+
+### Low-Balance Wallets
+
+Wallets can be filtered using a caller-provided threshold.
+
+For example:
+
+```text
+Threshold: ₹100
+```
+
+Only wallets with balances strictly below the threshold are returned.
+
+---
+
+# Reporting Rules
+
+TagNex follows several important reporting rules.
+
+### Recharge Is Not Toll Collection
+
+A wallet recharge is a credit to the wallet.
+
+It does not represent revenue collected by a toll plaza.
+
+```text
+Recharge
+   ↓
+Wallet Credit
+
+Toll Payment
+   ↓
+Plaza Collection
+```
+
+### Only Successful Tolls Count
+
+Failed toll transactions are recorded but do not contribute to toll revenue.
+
+```text
+SUCCESS → Included in collection
+FAILED  → Not included
+```
+
+### Replays Do Not Create Duplicate Ledger Entries
+
+A replayed passage returns the previously recorded result instead of creating another charge or transaction entry.
+
+### Category Is Resolved Through the FASTag
+
+For toll reports, the vehicle category is determined through:
+
+```text
+TollTransaction
+      │
+      ▼
+FASTag
+      │
+      ▼
+Vehicle
+      │
+      ▼
+Category
+```
+
+---
+
+# Exact Financial Representation
+
+TagNex avoids using floating-point numbers for money.
+
+Instead:
+
+```text
+₹1 = 100 paise
+```
+
+For example:
+
+```text
+₹500.00
+↓
+50000 paise
+```
+
+and:
+
+```text
+₹150.50
+↓
+15050 paise
+```
+
+Amounts are represented using `long` values internally.
+
+Decimal input can be converted using exact decimal arithmetic rather than relying on binary floating-point representation.
+
+This ensures consistent:
+
+- Wallet balances
+- Recharge amounts
+- Toll amounts
+- Transaction records
+- Revenue calculations
+
+---
+
+# Object-Oriented Design
+
+TagNex demonstrates several core OOP principles.
+
+## Encapsulation
+
+Domain classes keep their state private and expose controlled methods.
+
+Example:
+
+```java
+private final String transactionId;
+private final long amount;
+```
+
+Access is provided through getter methods.
+
+---
+
+## Inheritance
+
+Vehicle types share a common parent:
+
+```text
+Vehicle
+ ├── Car
+ ├── Bus
+ └── Truck
+```
+
+This allows common vehicle behavior to be represented once while allowing individual categories to provide their own characteristics.
+
+---
+
+## Polymorphism
+
+A `Vehicle` reference can represent different concrete vehicle types:
+
+```java
+Vehicle vehicle;
+```
+
+The actual subclass determines the appropriate behavior at runtime.
+
+---
+
+## Abstraction
+
+The payment system uses an abstraction for payment processing:
+
+```text
+PaymentProcessor
+       │
+       ▼
+TollPaymentService
+```
+
+This separates the payment contract from the implementation.
+
+---
+
+# Layered Architecture
+
+TagNex follows a layered design.
+
+```text
+                TagNexApplication
+                       │
+                       ▼
+                    UI Menus
+                       │
+                       ▼
+                  Service Layer
+                       │
+                       ▼
+                  Domain Models
+                       │
+                       ▼
+                InMemoryStore
+```
+
+### UI Layer
+
+Responsible for:
+
+- Displaying menus
+- Reading user input
+- Calling services
+- Displaying results
+
+### Service Layer
+
+Responsible for:
+
+- Business rules
+- Validation
+- Entity coordination
+- Toll calculations
+- Wallet operations
+- Reporting
+
+### Model Layer
+
+Responsible for:
+
+- Domain entities
+- Entity state
+- Local domain behavior
+
+### Storage Layer
+
+Responsible for:
+
+- Centralized in-memory storage
+- Entity lookup
+- Transaction storage
+- Passage tracking
+- Thread-safe access
+
+---
+
+# Project Structure
+
+The project is organized into domain models, services, storage, utilities, UI, and application startup components.
+
+```text
+TagNex/
+│
+├── src/
+│   │
+│   ├── app/
+│   │   └── TagNexApplication.java
+│   │
+│   ├── model/
+│   │   ├── Owner.java
+│   │   ├── Vehicle.java
+│   │   ├── Car.java
+│   │   ├── Bus.java
+│   │   ├── Truck.java
+│   │   ├── Wallet.java
+│   │   ├── Tag.java
+│   │   ├── TagStatus.java
+│   │   ├── Transaction.java
+│   │   ├── TollTransaction.java
+│   │   ├── TollPlaza.java
+│   │   ├── TollLane.java
+│   │   ├── TollRate.java
+│   │   ├── TollRequest.java
+│   │   ├── TollReceipt.java
+│   │   └── TransactionStatus.java
+│   │
+│   ├── service/
+│   │   ├── OwnerService.java
+│   │   ├── VehicleService.java
+│   │   ├── WalletService.java
+│   │   ├── TagService.java
+│   │   ├── PlazaService.java
+│   │   ├── TollRateService.java
+│   │   ├── PaymentProcessor.java
+│   │   ├── TollPaymentService.java
+│   │   └── ReportService.java
+│   │
+│   ├── storage/
+│   │   └── InMemoryStore.java
+│   │
+│   ├── util/
+│   │   ├── InputReader.java
+│   │   ├── Money.java
+│   │   ├── IdGenerator.java
+│   │   └── DemoData.java
+│   │
+│   ├── UI/
+│   │   ├── RegistrationMenu.java
+│   │   ├── WalletTagMenu.java
+│   │   ├── TollMenu.java
+│   │   └── ReportMenu.java
+│   │
+│   └── thread/
+│       ├── TollTask.java
+│       └── TollSimulation.java
+│
+└── README.md
+```
+
+> Package/file organization may evolve as the project is refactored; the architecture remains centered around the same model, service, storage, utility, UI, and threading responsibilities.
+
+---
+
+# Core Components
+
+## `TagNexApplication`
+
+The application entry point and composition root.
+
+Its responsibilities include:
+
+- Creating the shared `InMemoryStore`
+- Creating services
+- Creating menus
+- Connecting services to menus
+- Loading demonstration data
+- Managing top-level navigation
+- Starting the application
+
+The application does not duplicate business logic that already belongs to services.
+
+---
+
+## `InMemoryStore`
+
+The central in-memory data registry.
+
+It stores:
+
+```text
+Owners
+Vehicles
+Wallets
+Tags
+Plazas
+Lanes
+Rates
+Transactions
+Passage Index
+Tagged Vehicles
+```
+
+Store operations are synchronized to support safe concurrent access.
+
+---
+
+## `PlazaService`
+
+Handles toll infrastructure.
+
+Responsibilities include:
+
+- Add plaza
+- Find plaza
+- Add lane
+- Find lane
+- List plazas
+- List lanes
+- Find lanes belonging to a plaza
+
+---
+
+## `ReportService`
+
+Reads recorded transaction data and generates reports.
+
+It does not modify wallet balances or transaction records.
+
+Responsibilities include:
+
+- Plaza collection aggregation
+- Category collection aggregation
+- Wallet history
+- Toll history filtering
+- System summary
+
+---
+
+## `InputReader`
+
+Provides centralized console input handling.
+
+It supports:
+
+- String input
+- Required input
+- Integer input
+- Long input
+- Invalid numeric input recovery
+
+All menus use a shared input reader so that console access remains centralized.
+
+---
+
+## `DemoData`
+
+Provides fictional seed data for quickly demonstrating the application.
+
+Example seeded entities include:
+
+```text
+Aarav Sharma
+Riya Mehta
+Kabir Singh
+```
+
+Example vehicles:
+
+```text
+PB03AB1234 → CAR
+PB10XY5678 → BUS
+HR26TR9012 → TRUCK
+```
+
+Example toll infrastructure:
+
+```text
+P1 → Delhi Expressway
+P2 → Chandigarh Highway
+```
+
+Demo rates are also configured for the supported vehicle categories.
+
+---
+
+# Application Workflow
+
+The overall user journey is:
+
+```text
+Register Owner
+      │
+      ▼
+Register Vehicle
+      │
+      ▼
+Create Wallet
+      │
+      ▼
+Recharge Wallet
+      │
+      ▼
+Issue FASTag
+      │
+      ▼
+Configure Toll Plaza
+      │
+      ▼
+Configure Lane
+      │
+      ▼
+Configure Toll Rate
+      │
+      ▼
+Create Toll Request
+      │
+      ▼
+Validate FASTag
+      │
+      ▼
+Identify Vehicle
+      │
+      ▼
+Identify Wallet
+      │
+      ▼
+Calculate Toll
+      │
+      ▼
+Debit Wallet
+      │
+      ▼
+Record Transaction
+      │
+      ▼
+Generate Receipt
+      │
+      ▼
+Generate Reports
+```
+
+---
+
+# Exception Handling
+
+TagNex uses domain-specific exceptions to represent invalid business operations.
+
+Examples include:
+
+### `InsufficientBalanceException`
+
+Thrown when a wallet does not have enough balance to pay a toll.
+
+### `InvalidInputException`
+
+Used for invalid or conflicting user input.
+
+### `RecordNotFoundException`
+
+Used when a required entity cannot be found.
+
+### `TagInactiveException`
+
+Thrown when a blocked/inactive FASTag is used for a toll transaction.
+
+This allows business errors to be represented explicitly instead of relying only on generic Java exceptions.
+
+---
+
+# Thread Safety
+
+Thread safety is handled at multiple levels.
+
+The shared store synchronizes operations that modify or access its internal collections.
+
+Payment processing protects critical wallet operations using synchronization.
+
+This is particularly important because multiple toll requests can potentially target the same wallet concurrently.
+
+The system therefore preserves the following invariant:
+
+```text
+Wallet balance must never become negative
+because of a race condition.
+```
+
+---
+
+# Collections Used
+
+TagNex demonstrates several Java Collections.
+
+### `LinkedHashMap`
+
+Used for canonical entity registries where insertion order is useful.
+
+```java
+Map<String, Owner>
+Map<String, Vehicle>
+Map<String, Wallet>
+```
+
+### `HashMap`
+
+Used for fast lookup structures such as processed passage indexing.
+
+### `HashSet`
+
+Used for uniqueness checks such as tagged vehicles.
+
+### `ArrayList`
+
+Used for ordered transaction history.
+
+### `TreeMap`
+
+Used for sorted reporting results such as plaza and category collections.
+
+This combination provides a balance between lookup efficiency, uniqueness, ordering, and reporting requirements.
+
+---
+
+# Application Testing
+
+A typical end-to-end test follows this sequence:
+
+### 1. Register Owner
+
+Create an owner such as:
+
+```text
+Aarav Sharma
+```
+
+---
+
+### 2. Register Vehicle
+
+Associate a vehicle:
+
+```text
+Registration: PB03AB1234
+Category: CAR
+```
+
+---
+
+### 3. Create Wallet
+
+Create a wallet for the same owner.
+
+Example:
+
+```text
+Wallet ID: WAL-101
+```
+
+---
+
+### 4. Recharge Wallet
+
+Recharge the wallet:
+
+```text
+₹500
+```
+
+Result:
+
+```text
+Balance = ₹500.00
+```
+
+---
+
+### 5. Issue FASTag
+
+Link:
+
+```text
+Vehicle → FASTag → Wallet
+```
+
+The system validates that the vehicle and wallet belong to the same owner.
+
+---
+
+### 6. Configure Plaza
+
+Example:
+
+```text
+P1
+Delhi Expressway
+```
+
+---
+
+### 7. Configure Lane
+
+Example:
+
+```text
+L1
+under P1
+```
+
+---
+
+### 8. Configure Rate
+
+Example:
+
+```text
+P1 + CAR = ₹80
+```
+
+---
+
+### 9. Process Toll
+
+A toll request is submitted using the FASTag and configured plaza/lane.
+
+The system:
+
+```text
+Identifies vehicle
+      ↓
+Finds wallet
+      ↓
+Calculates ₹80 toll
+      ↓
+Checks balance
+      ↓
+Debits wallet
+      ↓
+Records transaction
+      ↓
+Returns receipt
+```
+
+---
+
+### 10. Verify Balance
+
+If the initial balance was:
+
+```text
+₹500
+```
+
+After a successful ₹80 toll:
+
+```text
+₹500 - ₹80 = ₹420
+```
+
+---
+
+### 11. Verify History
+
+The transaction ledger should contain the recharge and toll transaction.
+
+---
+
+### 12. Verify Reports
+
+Successful toll collection should include the ₹80 toll while the ₹500 recharge should not be counted as plaza revenue.
+
+---
+
+# Concurrent Toll Simulation
+
+TagNex also supports concurrent toll-processing demonstrations.
+
+A simulation can create multiple worker threads:
+
+```text
+Main Thread
+     │
+     ├── TollTask → Thread 1
+     │
+     └── TollTask → Thread 2
+```
+
+Each worker processes a toll request through the same payment-processing contract.
+
+After starting the workers:
+
+```java
+thread1.start();
+thread2.start();
+
+thread1.join();
+thread2.join();
+```
+
+The `join()` calls ensure the main thread waits for the worker operations to finish before displaying the final results.
+
+The simulation can demonstrate:
+
+- Independent toll requests
+- Shared wallet contention
+- Synchronization
+- Successful payment
+- Insufficient balance
+- Replay handling
+
+---
+
+# Data Flow
+
+The major data relationships can be summarized as:
+
+```text
+Owner
+ │
+ ├──────────────► Vehicle
+ │                  │
+ │                  ▼
+ │                FASTag
+ │                  │
+ ▼                  ▼
+Wallet ◄───────────┘
+ │
+ ▼
+TollTransaction
+ │
+ ├── Plaza
+ ├── Lane
+ ├── Amount
+ └── Status
+```
+
+The transaction ledger then becomes the source for reporting:
+
+```text
+Transactions
+      │
+      ├── Wallet History
+      │
+      ├── Plaza Collections
+      │
+      ├── Category Collections
+      │
+      ├── Toll History
+      │
+      └── System Summary
+```
+
+---
+
+# Design Principles
+
+TagNex follows several important software design principles:
+
+### Single Responsibility
+
+Different components have focused responsibilities.
+
+```text
+Model      → Domain state
+Service    → Business logic
+Store      → Data storage
+UI         → User interaction
+Utility    → Shared helpers
+Thread     → Concurrent execution
+```
+
+### Separation of Concerns
+
+Console menus do not directly manipulate storage collections or perform low-level payment logic.
+
+### Dependency Injection
+
+Menus and services receive the dependencies they need instead of creating independent copies of shared application state.
+
+### Centralized State
+
+The application uses one shared `InMemoryStore` during normal execution.
+
+This prevents different services from accidentally maintaining inconsistent copies of the same data.
+
+### Defensive Collection Exposure
+
+The store returns collection snapshots rather than exposing its internal collection structures directly.
+
+---
+
+# Technologies
+
+| Technology | Usage |
+|---|---|
+| Java | Core application language |
+| OOP | Domain modelling and architecture |
+| Java Collections | In-memory data management |
+| `BigDecimal` | Exact decimal-to-paise conversion |
+| `long` | Internal financial representation |
+| `synchronized` | Thread safety |
+| `Runnable` | Worker task abstraction |
+| `Thread` | Concurrent toll processing |
+| `Scanner` | Console input |
+| Git | Version control |
+
+---
+
+# How to Run
+
+## Requirements
+
+Install:
+
+- JDK 17 or newer
+- `java`
+- `javac`
+- Git
+
+Verify Java:
+
+```bash
+java -version
+javac -version
+```
+
+---
+
+## Compile
+
+From the project root:
+
+```bash
+rm -rf out
+mkdir -p out
+
+javac -d out $(find src -name "*.java")
+```
+
+This compiles all Java source files into the `out` directory.
+
+---
+
+## Run
+
+```bash
+java -cp out app.TagNexApplication
+```
+
+The application then starts in the console.
+
+---
+
+## Using the Application
+
+The application provides separate areas for:
+
+```text
+Registration
+Wallet & FASTag
+Toll Management
+Reports
+```
+
+Select the required option from the main menu and follow the prompts.
+
+Selecting:
+
+```text
+0
+```
+
+inside a submenu returns to the main menu.
+
+Selecting:
+
+```text
+0
+```
+
+from the main menu exits the application.
+
+---
+
+# Project Status
+
+TagNex currently provides a complete in-memory ETC simulation covering:
+
+- Owner registration
+- Vehicle registration
+- Wallet management
+- FASTag management
+- Toll plaza management
+- Toll lane management
+- Toll rate configuration
+- Toll payment processing
+- Transaction recording
+- Replay protection
+- Financial precision
+- Reporting
+- Concurrent toll simulation
+- Thread-safe shared storage
+
+The application is designed as a foundation that can later be extended with persistent storage, external integrations, and additional reporting capabilities.
+
+---
+
+# Future Extensions
+
+Potential future improvements include:
+
+- MySQL/JDBC persistence
+- DAO-based database architecture
+- CSV transaction export
+- File-based audit logs
+- Java Stream API-based analytics
+- Lambda-based filtering and reporting
+- REST API integration
+- Web or desktop frontend
+- Real FASTag/payment gateway integration
+- Persistent transaction history
+
+These extensions can be added without fundamentally changing the separation between the domain model, services, storage, and UI layers.
+
+---
+
+# Team Ownership
+
+TagNex is developed as a four-member team project with separate responsibilities across the application.
+
+| Team Member | Primary Responsibility |
+|---|---|
+| Lovish | Registration and architecture |
+| Aarzoo | Wallets, FASTags and concurrency |
+| Khwaish | Toll rates and payment engine |
+| Piyush | Infrastructure, storage and reporting |
+
+### Piyush's Module
+
+The infrastructure and analytics portion includes:
+
+```text
+TollPlaza
+TollLane
+Transaction
+InMemoryStore
+PlazaService
+ReportService
+InputReader
+DemoData
+ReportMenu
+Application Integration
+```
+
+This module provides the shared storage and reporting foundation used by the rest of the application.
+
+---
+
+# Project Goal
+
+The goal of TagNex is to demonstrate how a real-world Electronic Toll Collection system can be modelled using standard Java programming concepts.
+
+The project combines:
+
+```text
+Object-Oriented Design
+        +
+Collections
+        +
+Exception Handling
+        +
+Financial Accounting
+        +
+Layered Architecture
+        +
+Concurrency
+        +
+Transaction Processing
+        +
+Reporting
+```
+
+into a single working console application.
+
+TagNex therefore serves as both an ETC simulation and a practical demonstration of building a modular Java application around shared domain models, services, storage, and concurrent operations.
