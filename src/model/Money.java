@@ -11,4 +11,14 @@ public class Money {
 
       return "Rs. " + rupees + "." + paise;
   }
+
+    public static long parse(String amount) {
+
+        amount = amount.trim();
+
+        java.math.BigDecimal value = new java.math.BigDecimal(amount);
+
+        return value.movePointRight(2).longValueExact();
+    }
+
 }
