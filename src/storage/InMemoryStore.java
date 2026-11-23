@@ -5,6 +5,8 @@ import model.TollPlaza;
 import model.Transaction;
 import model.Wallet;
 import model.Tag;
+import model.Owner;
+import model.Vehicle;
 
 import java.util.*;
 
@@ -15,6 +17,8 @@ public class InMemoryStore {
     private final List<Transaction> transactions;
     private final Map<String, Wallet> wallets;
     private final Map<String, Tag> tags;
+    private final Map<String, Owner> owners;
+    private final Map<String, Vehicle> vehicles;
 
     public InMemoryStore() {
         plazas = new LinkedHashMap<>();
@@ -22,6 +26,32 @@ public class InMemoryStore {
         transactions = new ArrayList<>();
         wallets = new LinkedHashMap<>();
         tags = new LinkedHashMap<>();
+        owners = new LinkedHashMap<>();
+        vehicles = new LinkedHashMap<>();
+    }
+
+    public void addOwner(Owner owner) {
+        owners.put(owner.getOwnerId(), owner);
+    }
+
+    public Owner getOwner(String id) {
+        return owners.get(id);
+    }
+
+    public List<Owner> getOwners() {
+        return new ArrayList<>(owners.values());
+    }
+
+    public void addVehicle(Vehicle vehicle) {
+        vehicles.put(vehicle.getRegistrationNumber(), vehicle);
+    }
+
+    public Vehicle getVehicle(String registration) {
+        return vehicles.get(registration);
+    }
+
+    public List<Vehicle> getVehicles() {
+        return new ArrayList<>(vehicles.values());
     }
 
     public void addPlaza(TollPlaza plaza) {
