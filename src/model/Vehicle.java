@@ -12,6 +12,14 @@ public abstract class Vehicle {
 
     public abstract String getCategory();
 
+    public String getRegistrationNumber() {
+        return registrationNumber;
+    }
+
+    public String getOwnerId() {
+        return ownerId;
+    }
+
     @Override
     public String toString() {
         return registrationNumber + " - " + getCategory() + " - Owner " + ownerId;

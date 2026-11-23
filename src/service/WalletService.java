@@ -4,25 +4,32 @@ import model.RecordNotFoundException;
 import model.Wallet;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 
+import storage.InMemoryStore;
+
 public class WalletService {
-    private final HashMap<String, Wallet> wallets;
-    public WalletService(){
-        wallets = new HashMap<>();
+    private final InMemoryStore store;
+
+    public WalletService(InMemoryStore store) {
+        this.store = store;
     }
 
-    public Wallet create(String ownerId){
-        String walletId = "WAL-" + (wallets.size()+101);
+    public Wallet create(String ownerId) {
+        String walletId = "WAL-" + (store.getWallets().size() + 101);
+
         Wallet wallet = new Wallet(walletId, ownerId);
-        wallets.put(walletId, wallet);
+
+        store.addWallet(wallet);
+
         return wallet;
     }
 
-    public Wallet find(String walletId){
-        Wallet wallet = wallets.get(walletId);
-        if(wallet == null){
+    public Wallet find(String walletId) {
+
+        Wallet wallet = store.getWallet(walletId);
+
+        if (wallet == null) {
             throw new RecordNotFoundException("Wallet not found");
         }
 
@@ -30,14 +37,14 @@ public class WalletService {
     }
 
     public List<Wallet> list() {
-        return new ArrayList<>(wallets.values());
+        return store.getWallets();
     }
 
     public List<Wallet> byOwner(String ownerId) {
 
         List<Wallet> result = new ArrayList<>();
 
-        for (Wallet wallet : wallets.values()) {
+        for (Wallet wallet : store.getWallets()) {
 
             if (wallet.getOwnerId().equals(ownerId)) {
                 result.add(wallet);
@@ -60,7 +67,7 @@ public class WalletService {
 
         List<Wallet> result = new ArrayList<>();
 
-        for (Wallet wallet : wallets.values()) {
+        for (Wallet wallet : store.getWallets()) {
 
             if (wallet.getBalance() < threshold) {
                 result.add(wallet);

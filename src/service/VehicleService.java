@@ -10,6 +10,8 @@ import model.Owner;
 import model.Truck;
 import model.Vehicle;
 
+import java.util.Optional;
+
 public class VehicleService {
 
     private final OwnerService ownerService;
@@ -42,6 +44,14 @@ public class VehicleService {
 
         registeredVehicles.put(normalizedRegistration, vehicle);
         return vehicle;
+    }
+
+    public Vehicle findVehicleByRegistration(String registrationNumber) {
+
+        String normalizedRegistration =
+                registrationNumber.trim().toUpperCase(Locale.ROOT);
+
+        return registeredVehicles.get(normalizedRegistration);
     }
 
     public void displayVehicles() {
