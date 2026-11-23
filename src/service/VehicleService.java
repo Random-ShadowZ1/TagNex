@@ -10,8 +10,6 @@ import model.Owner;
 import model.Truck;
 import model.Vehicle;
 
-import java.util.Optional;
-
 public class VehicleService {
 
     private final OwnerService ownerService;
