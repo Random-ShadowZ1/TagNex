@@ -1,5 +1,5 @@
 
-package ui;
+package UI;
 
 import model.TollLane;
 import model.TollPlaza;
@@ -11,6 +11,7 @@ import service.PaymentProcessor;
 import service.PlazaService;
 import service.TollRateService;
 import util.InputReader;
+import thread.TollSimulation;
 
 public class TollMenu {
 
@@ -18,6 +19,7 @@ public class TollMenu {
     private final PaymentProcessor payments;
     private final PlazaService plazas;
     private final TollRateService rates;
+    private final TollSimulation simulation;
 
     public TollMenu(InputReader input, PaymentProcessor payments,
                     PlazaService plazas, TollRateService rates) {
@@ -25,6 +27,7 @@ public class TollMenu {
         this.payments = payments;
         this.plazas = plazas;
         this.rates = rates;
+        this.simulation = new TollSimulation(payments);
     }
 
     public void run() throws InterruptedException {
@@ -59,13 +62,9 @@ public class TollMenu {
 
                     case 6 -> plazaDetail();
 
-                    case 7 -> System.out.println(
-                            "Concurrent simulation will be connected after TollSimulation is implemented."
-                    );
+                    case 7 -> runDistinctSimulation();
 
-                    case 8 -> System.out.println(
-                            "Concurrent simulation will be connected after TollSimulation is implemented."
-                    );
+                    case 8 -> runDuplicateSimulation();
 
                     case 0 -> {
                         return;
@@ -105,6 +104,55 @@ public class TollMenu {
         } else {
             System.out.println("Payment failed. Gate remains closed.");
         }
+    }
+
+    private void runDistinctSimulation() throws InterruptedException {
+
+        int count = input.readInt("Enter number of vehicles: ");
+
+        if (count <= 0) {
+            System.out.println("Number of vehicles must be positive.");
+            return;
+        }
+
+        TollRequest[] requests = new TollRequest[count];
+
+        for (int i = 0; i < count; i++) {
+
+            System.out.println("\nEnter details for vehicle " + (i + 1));
+
+            String passageId = input.readRequiredLine("Enter passage ID: ");
+            String tagId = input.readRequiredLine("Enter tag ID: ");
+            String plazaId = input.readRequiredLine("Enter plaza ID: ");
+            String laneId = input.readRequiredLine("Enter lane ID: ");
+
+            requests[i] = new TollRequest(
+                    passageId, tagId, plazaId, laneId
+            );
+        }
+
+        simulation.runDistinctPassages(requests);
+    }
+
+    private void runDuplicateSimulation() throws InterruptedException {
+
+        String passageId = input.readRequiredLine("Enter passage ID: ");
+        String tagId = input.readRequiredLine("Enter tag ID: ");
+        String plazaId = input.readRequiredLine("Enter plaza ID: ");
+        String laneId = input.readRequiredLine("Enter lane ID: ");
+
+        int threadCount = input.readInt("Enter number of threads: ");
+
+        if (threadCount <= 1) {
+            System.out.println("Enter at least 2 threads.");
+            return;
+        }
+
+        TollRequest request = new TollRequest(
+                passageId, tagId, plazaId, laneId
+        );
+
+        simulation.runDuplicatePassage(request, threadCount);
     }
 
     private void viewConfiguration() {
