@@ -1,0 +1,207 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 920" width="100%" height="100%" style="background:#ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <filter id="shadow4" x="-3%" y="-3%" width="106%" height="106%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/>
+    </filter>
+    <marker id="arrow4" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#2563eb"/>
+    </marker>
+    <marker id="arrowSlate" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <!-- Title -->
+  <text x="740" y="42" text-anchor="middle" font-size="26" font-weight="700" fill="#0f172a">TagNex Collections and Data Architecture</text>
+  <text x="740" y="68" text-anchor="middle" font-size="14" fill="#64748b">InMemoryStore owns canonical records. External views and reports consume safe defensive snapshots.</text>
+
+  <!-- ==================== LEFT MAIN CONTAINER: IN-MEMORY STORE (x: 50..730, width: 680) ==================== -->
+  <g transform="translate(50, 95)" filter="url(#shadow4)">
+    <rect width="680" height="610" rx="10" fill="#fcfdfe" stroke="#9333ea" stroke-width="2"/>
+    <rect width="680" height="34" rx="10" fill="#f3e8ff" stroke="#9333ea" stroke-width="2"/>
+    <text x="340" y="23" text-anchor="middle" font-size="15" font-weight="700" fill="#6b21a8">InMemoryStore — Core Canonical Repository</text>
+
+    <!-- Sub-Box 1: Entity Storage (LinkedHashMaps) -->
+    <g transform="translate(20, 50)">
+      <rect width="640" height="180" rx="8" fill="#eff6ff" stroke="#2563eb" stroke-width="1.8"/>
+      <rect width="640" height="28" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.8"/>
+      <text x="320" y="19" text-anchor="middle" font-size="13" font-weight="700" fill="#1e40af">1. Entity Storage (LinkedHashMaps) — Insertion-Order Preserved</text>
+      
+      <text x="16" y="52" font-size="12" font-weight="600" fill="#1e293b">• LinkedHashMap&lt;String, Owner&gt; <tspan font-weight="400" fill="#64748b">(Key: ownerId, e.g. 'OWN-1')</tspan></text>
+      <text x="16" y="74" font-size="12" font-weight="600" fill="#1e293b">• LinkedHashMap&lt;String, Vehicle&gt; <tspan font-weight="400" fill="#64748b">(Key: normalized regNumber, e.g. 'DL-01-AB-1234')</tspan></text>
+      <text x="16" y="96" font-size="12" font-weight="600" fill="#1e293b">• LinkedHashMap&lt;String, Wallet&gt; <tspan font-weight="400" fill="#64748b">(Key: walletId, e.g. 'WAL-101')</tspan></text>
+      <text x="16" y="118" font-size="12" font-weight="600" fill="#1e293b">• LinkedHashMap&lt;String, Tag&gt; <tspan font-weight="400" fill="#64748b">(Key: tagId, e.g. 'TAG-101')</tspan></text>
+      <text x="16" y="140" font-size="12" font-weight="600" fill="#1e293b">• LinkedHashMap&lt;String, TollPlaza / TollLane / TollRate&gt;</text>
+      <line x1="0" y1="148" x2="640" y2="148" stroke="#bfdbfe" stroke-width="1"/>
+      <text x="16" y="166" font-size="11" font-style="italic" fill="#1e40af">O(1) average lookup time via String ID keys; predictable order across console listings</text>
+    </g>
+
+    <!-- Sub-Box 2: Unique Tag Registrations (HashSet) -->
+    <g transform="translate(20, 245)">
+      <rect width="310" height="175" rx="8" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.8"/>
+      <rect width="310" height="28" rx="8" fill="#dcfce7" stroke="#16a34a" stroke-width="1.8"/>
+      <text x="155" y="19" text-anchor="middle" font-size="13" font-weight="700" fill="#15803d">2. Tag Uniqueness (HashSet)</text>
+      
+      <text x="14" y="52" font-size="12" font-weight="600" fill="#1e293b">• HashSet&lt;String&gt; taggedVehicles</text>
+      <text x="14" y="74" font-size="11" fill="#334155">• Stores uppercase registration strings</text>
+      <text x="14" y="96" font-size="11" font-weight="600" fill="#15803d">Strict Invariant:</text>
+      <text x="14" y="114" font-size="11" fill="#15803d">Exactly ONE FASTag per vehicle</text>
+      <line x1="0" y1="124" x2="310" y2="124" stroke="#bbf7d0" stroke-width="1"/>
+      <text x="14" y="144" font-size="11" fill="#475569">O(1) .add() / .contains()</text>
+      <text x="14" y="160" font-size="11" fill="#16a34a">Blocks duplicate tag issuance</text>
+    </g>
+
+    <!-- Sub-Box 3: Transaction Ledger (ArrayList) -->
+    <g transform="translate(350, 245)">
+      <rect width="310" height="175" rx="8" fill="#fff7ed" stroke="#ea580c" stroke-width="1.8"/>
+      <rect width="310" height="28" rx="8" fill="#ffedd5" stroke="#ea580c" stroke-width="1.8"/>
+      <text x="155" y="19" text-anchor="middle" font-size="13" font-weight="700" fill="#c2410c">3. Canonical Ledger (ArrayList)</text>
+      
+      <text x="14" y="52" font-size="12" font-weight="600" fill="#1e293b">• ArrayList&lt;Transaction&gt;</text>
+      <text x="14" y="74" font-size="11" fill="#334155">• Polymorphic transaction log</text>
+      <text x="14" y="96" font-size="11" fill="#334155">  - TollTransaction (debit)</text>
+      <text x="14" y="114" font-size="11" fill="#334155">  - RechargeTransaction (credit)</text>
+      <line x1="0" y1="124" x2="310" y2="124" stroke="#fed7aa" stroke-width="1"/>
+      <text x="14" y="144" font-size="11" font-weight="600" fill="#c2410c">Append-only audit trail</text>
+      <text x="14" y="160" font-size="11" fill="#64748b">Chronological sequence</text>
+    </g>
+
+    <!-- Sub-Box 4: Idempotency Replay Cache (HashMap) -->
+    <g transform="translate(20, 435)">
+      <rect width="640" height="155" rx="8" fill="#faf5ff" stroke="#9333ea" stroke-width="1.8"/>
+      <rect width="640" height="28" rx="8" fill="#f3e8ff" stroke="#9333ea" stroke-width="1.8"/>
+      <text x="320" y="19" text-anchor="middle" font-size="13" font-weight="700" fill="#7e22ce">4. Passage Result Index (HashMap) — Idempotency Replay Cache</text>
+      
+      <text x="16" y="52" font-size="12" font-weight="600" fill="#1e293b">• HashMap&lt;String, TollTransaction&gt; passageIndex</text>
+      <text x="16" y="74" font-size="12" fill="#334155">• Key: passageId (e.g. 'PASS-001') ➔ Points directly to SAME transaction object as Canonical Ledger</text>
+      <text x="16" y="96" font-size="12" font-weight="700" fill="#7e22ce">Idempotency Guarantee: Retried passages return cached TollReceipt [isReplay = true]</text>
+      <line x1="0" y1="106" x2="640" y2="106" stroke="#e9d5ff" stroke-width="1"/>
+      <text x="16" y="126" font-size="11" font-weight="600" fill="#15803d">✓ Zero duplicate wallet debits   |   ✓ Zero duplicate ledger entries   |   ✓ Sensor bounce immunity</text>
+      <text x="16" y="144" font-size="11" font-style="italic" fill="#64748b">Conflicting payload retries (different vehicle/plaza) are rejected with InvalidInputException</text>
+    </g>
+  </g>
+
+  <!-- ==================== CONNECTOR ARROWS BETWEEN STORE AND VIEWS ==================== -->
+  <line x1="730" y1="210" x2="780" y2="210" stroke="#2563eb" stroke-width="2" marker-end="url(#arrow4)"/>
+  <text x="755" y="200" text-anchor="middle" font-size="10" font-weight="600" fill="#2563eb">copy</text>
+
+  <line x1="730" y1="460" x2="780" y2="460" stroke="#475569" stroke-width="2" marker-end="url(#arrowSlate)"/>
+  <text x="755" y="450" text-anchor="middle" font-size="10" font-weight="600" fill="#475569">query</text>
+
+  <!-- ==================== RIGHT MAIN CONTAINER: DEFENSIVE SNAPSHOTS & VIEWS (x: 780..1430, width: 650) ==================== -->
+  <g transform="translate(780, 95)" filter="url(#shadow4)">
+    <rect width="650" height="610" rx="10" fill="#fcfdfe" stroke="#475569" stroke-width="2"/>
+    <rect width="650" height="34" rx="10" fill="#e2e8f0" stroke="#475569" stroke-width="2"/>
+    <text x="325" y="23" text-anchor="middle" font-size="15" font-weight="700" fill="#0f172a">External Consumers: Defensive Snapshots &amp; Dynamic Views</text>
+
+    <!-- Sub-Box A: Defensive Snapshots -->
+    <g transform="translate(20, 50)">
+      <rect width="610" height="180" rx="8" fill="#f8fafc" stroke="#3b82f6" stroke-width="1.8"/>
+      <rect width="610" height="28" rx="8" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.8"/>
+      <text x="305" y="19" text-anchor="middle" font-size="13" font-weight="700" fill="#1d4ed8">Defensive Snapshots (Isolation &amp; Concurrency Safety)</text>
+      
+      <!-- Flow step diagram -->
+      <g transform="translate(20, 42)">
+        <rect width="130" height="42" rx="5" fill="#ffffff" stroke="#94a3b8" stroke-width="1"/>
+        <text x="65" y="18" text-anchor="middle" font-size="11" font-weight="600" fill="#0f172a">Snapshot Request</text>
+        <text x="65" y="32" text-anchor="middle" font-size="10" fill="#64748b">getTransactions()</text>
+
+        <line x1="130" y1="21" x2="160" y2="21" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowSlate)"/>
+
+        <rect x="160" y="0" width="180" height="42" rx="5" fill="#eff6ff" stroke="#2563eb" stroke-width="1"/>
+        <text x="250" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#1e40af">Copy Constructor</text>
+        <text x="250" y="32" text-anchor="middle" font-size="10" fill="#1e40af">new ArrayList&lt;&gt;(source)</text>
+
+        <line x1="340" y1="21" x2="370" y2="21" stroke="#64748b" stroke-width="1.5" marker-end="url(#arrowSlate)"/>
+
+        <rect x="370" y="0" width="180" height="42" rx="5" fill="#f0fdf4" stroke="#16a34a" stroke-width="1"/>
+        <text x="460" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#15803d">Safe Snapshot</text>
+        <text x="460" y="32" text-anchor="middle" font-size="10" fill="#15803d">Returned to caller</text>
+      </g>
+
+      <line x1="0" y1="102" x2="610" y2="102" stroke="#bfdbfe" stroke-width="1"/>
+      <text x="16" y="122" font-size="12" fill="#334155">• <tspan font-weight="600">Encapsulation Shield:</tspan> UI menus and services receive isolated point-in-time copies.</text>
+      <text x="16" y="142" font-size="12" fill="#334155">• <tspan font-weight="600">Zero Mutation Risk:</tspan> External callers calling .clear() or .add() cannot corrupt storage.</text>
+      <text x="16" y="162" font-size="12" fill="#334155">• <tspan font-weight="600">CME Immunity:</tspan> Iterating returned lists never triggers ConcurrentModificationException.</text>
+    </g>
+
+    <!-- Sub-Box B: Dynamic Views & Analytics -->
+    <g transform="translate(20, 245)">
+      <rect width="610" height="345" rx="8" fill="#f8fafc" stroke="#475569" stroke-width="1.8"/>
+      <rect width="610" height="28" rx="8" fill="#f1f5f9" stroke="#475569" stroke-width="1.8"/>
+      <text x="305" y="19" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a">Sorted Views &amp; Dynamic Analytics (ReportService)</text>
+
+      <!-- View 1: Revenue Aggregation -->
+      <g transform="translate(16, 40)">
+        <rect width="578" height="85" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+        <text x="16" y="20" font-size="12" font-weight="700" fill="#d97706">1. Plaza Revenue Aggregation (TreeMap&lt;String, Long&gt;)</text>
+        <text x="16" y="38" font-size="11" fill="#334155">• Traverses canonical ledger, filtering transactions where <tspan font-weight="600">status.equals("SUCCESS")</tspan></text>
+        <text x="16" y="56" font-size="11" fill="#334155">• Accumulates exact paise into <tspan font-weight="600">TreeMap&lt;String, Long&gt;</tspan> (Natural key ordering)</text>
+        <text x="16" y="74" font-size="11" font-weight="600" fill="#b45309">Result: Deterministic alphabetical ranking of Plaza IDs (P1, P2) &amp; Vehicle Categories</text>
+      </g>
+
+      <!-- View 2: Vehicle Sorting -->
+      <g transform="translate(16, 138)">
+        <rect width="578" height="85" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+        <text x="16" y="20" font-size="12" font-weight="700" fill="#2563eb">2. Vehicle Registration Sorting (Collections.sort)</text>
+        <text x="16" y="38" font-size="11" fill="#334155">• Copies vehicle references to fresh <tspan font-weight="600">ArrayList&lt;Vehicle&gt;</tspan></text>
+        <text x="16" y="56" font-size="11" fill="#334155">• In-place sorting via <tspan font-weight="600">Collections.sort()</tspan> using Vehicle comparator or natural order</text>
+        <text x="16" y="74" font-size="11" font-weight="600" fill="#1d4ed8">Result: Clean alphanumeric registration listing (DL-01 &lt; HR-26 &lt; UP-14)</text>
+      </g>
+
+      <!-- View 3: Reverse History Traversal -->
+      <g transform="translate(16, 236)">
+        <rect width="578" height="95" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+        <text x="16" y="20" font-size="12" font-weight="700" fill="#7e22ce">3. Reverse History Traversal (ListIterator&lt;Transaction&gt;)</text>
+        <text x="16" y="38" font-size="11" fill="#334155">• Obtains iterator starting at the end: <tspan font-weight="600">list.listIterator(list.size())</tspan></text>
+        <text x="16" y="56" font-size="11" fill="#334155">• Traverses backwards using <tspan font-weight="600">while (iterator.hasPrevious())</tspan> filtering for walletId</text>
+        <text x="16" y="74" font-size="11" font-weight="600" fill="#6b21a8">Result: Reverse-chronological statement (newest transactions displayed first)</text>
+        <text x="16" y="88" font-size="10" font-style="italic" fill="#64748b">Zero array reversals needed; O(N) backward streaming</text>
+      </g>
+    </g>
+  </g>
+
+  <!-- ==================== BOTTOM CONTAINER: GOVERNANCE & POLICIES (y: 725..890) ==================== -->
+  <g transform="translate(50, 725)" filter="url(#shadow4)">
+    <rect width="1380" height="165" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.8"/>
+    <rect width="1380" height="32" rx="10" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.8"/>
+    <text x="690" y="22" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">Data Governance, Financial Precision &amp; Concurrency Mutex Invariants</text>
+
+    <!-- 4 Sub-panels -->
+    <g transform="translate(20, 44)">
+      <rect width="320" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="160" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1d4ed8">1. Defensive Copying</text>
+      <text x="14" y="44" font-size="11" fill="#475569">• Stores return shallow copies via ArrayList</text>
+      <text x="14" y="62" font-size="11" fill="#475569">• Callers cannot clear or corrupt maps</text>
+      <text x="14" y="80" font-size="11" fill="#475569">• Iterators immune to ConcurrentModErrors</text>
+      <text x="14" y="98" font-size="10" font-style="italic" fill="#2563eb">Strict Encapsulation Boundary</text>
+    </g>
+
+    <g transform="translate(360, 44)">
+      <rect width="320" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="160" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#7e22ce">2. Idempotency Guarantee</text>
+      <text x="14" y="44" font-size="11" fill="#475569">• passageId is the unique passage key</text>
+      <text x="14" y="62" font-size="11" fill="#475569">• Retries return cached receipt without debit</text>
+      <text x="14" y="80" font-size="11" fill="#475569">• Changed payload is rejected with error</text>
+      <text x="14" y="98" font-size="10" font-style="italic" fill="#7e22ce">Zero Double Billing Invariant</text>
+    </g>
+
+    <g transform="translate(700, 44)">
+      <rect width="320" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="160" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#15803d">3. Financial Precision</text>
+      <text x="14" y="44" font-size="11" fill="#475569">• All currency stored as integer long paise</text>
+      <text x="14" y="62" font-size="11" fill="#475569">• Zero float or double rounding drift</text>
+      <text x="14" y="80" font-size="11" fill="#475569">• Formatted cleanly via Money utility</text>
+      <text x="14" y="98" font-size="10" font-style="italic" fill="#15803d">Exact Banking Standards</text>
+    </g>
+
+    <g transform="translate(1040, 44)">
+      <rect width="320" height="106" rx="6" fill="#ffffff" stroke="#cbd5e1" stroke-width="1"/>
+      <text x="160" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#b91c1c">4. Monitor Synchronization</text>
+      <text x="14" y="44" font-size="11" fill="#475569">• synchronized methods on InMemoryStore</text>
+      <text x="14" y="62" font-size="11" fill="#475569">• Wallet locks protect balance updates</text>
+      <text x="14" y="80" font-size="11" fill="#475569">• Concurrent passage threads serialized</text>
+      <text x="14" y="98" font-size="10" font-style="italic" fill="#b91c1c">Zero Overdraft Guarantee</text>
+    </g>
+  </g>
+</svg>

@@ -4,13 +4,11 @@ import java.util.List;
 import java.util.Scanner;
 
 import model.Money;
-import model.Owner;
 import model.Tag;
 import model.TagStatus;
 import model.TollLane;
 import model.TollPlaza;
 import model.Transaction;
-import model.Vehicle;
 import model.Wallet;
 
 import service.OwnerService;
@@ -25,6 +23,7 @@ import service.WalletService;
 
 import storage.InMemoryStore;
 
+import UI.RegistrationMenu;
 import UI.ReportMenu;
 import UI.TollMenu;
 
@@ -48,10 +47,10 @@ public class TagNexApplication {
         // ==========================================
 
         OwnerService ownerService =
-                new OwnerService();
+                new OwnerService(store);
 
         VehicleService vehicleService =
-                new VehicleService(ownerService);
+                new VehicleService(store, ownerService);
 
         WalletService walletService =
                 new WalletService(store);
@@ -107,6 +106,13 @@ public class TagNexApplication {
                         paymentProcessor,
                         plazaService,
                         tollRateService
+                );
+
+        RegistrationMenu registrationMenu =
+                new RegistrationMenu(
+                        scanner,
+                        ownerService,
+                        vehicleService
                 );
 
         ReportMenu reportMenu =
@@ -168,11 +174,7 @@ public class TagNexApplication {
                     // ==================================
 
                     case "1" ->
-                            handleOwnerVehicleMenu(
-                                    scanner,
-                                    ownerService,
-                                    vehicleService
-                            );
+                            registrationMenu.run();
 
 
                     // ==================================
@@ -251,209 +253,6 @@ public class TagNexApplication {
         } finally {
 
             scanner.close();
-        }
-    }
-
-
-    // ==========================================
-    // 1. OWNER & VEHICLE MENU
-    // ==========================================
-
-    private static void handleOwnerVehicleMenu(
-            Scanner scanner,
-            OwnerService ownerService,
-            VehicleService vehicleService) {
-
-        while (true) {
-
-            System.out.println();
-            System.out.println("--- Owners & Vehicles Menu ---");
-            System.out.println("1. Add owner");
-            System.out.println("2. List owners");
-            System.out.println("3. Find owner by ID");
-            System.out.println("4. Register vehicle");
-            System.out.println("5. List vehicles");
-            System.out.println("0. Back to Main Menu");
-            System.out.print("Enter your choice: ");
-
-
-            if (!scanner.hasNextLine()) {
-                return;
-            }
-
-            String choice =
-                    scanner.nextLine().trim();
-
-
-            switch (choice) {
-
-                case "1" -> {
-
-                    System.out.print(
-                            "Enter owner name: "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String ownerName =
-                            scanner.nextLine().trim();
-
-
-                    if (ownerName.isBlank()) {
-
-                        System.out.println(
-                                "Owner name cannot be blank."
-                        );
-
-                    } else {
-
-                        Owner owner =
-                                ownerService.registerOwner(
-                                        ownerName
-                                );
-
-                        System.out.println(
-                                "Owner registered. Your ID is "
-                                        + owner.getOwnerId()
-                                        + "."
-                        );
-                    }
-                }
-
-
-                case "2" ->
-                        ownerService.displayOwners();
-
-
-                case "3" -> {
-
-                    System.out.print(
-                            "Enter owner ID: "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String ownerId =
-                            scanner.nextLine().trim();
-
-
-                    Owner owner =
-                            ownerService.findOwnerById(
-                                    ownerId
-                            );
-
-
-                    if (owner == null) {
-
-                        System.out.println(
-                                "Owner not found."
-                        );
-
-                    } else {
-
-                        System.out.println(
-                                "Found: " + owner
-                        );
-                    }
-                }
-
-
-                case "4" ->
-                        registerVehicle(
-                                scanner,
-                                vehicleService
-                        );
-
-
-                case "5" ->
-                        vehicleService.displayVehicles();
-
-
-                case "0" ->{
-
-                    return;
-                }
-
-
-                default ->
-                        System.out.println(
-                                "Invalid choice. Try again."
-                        );
-            }
-        }
-    }
-
-
-    // ==========================================
-    // REGISTER VEHICLE
-    // ==========================================
-
-    private static void registerVehicle(
-            Scanner scanner,
-            VehicleService vehicleService) {
-
-        System.out.print(
-                "Enter owner ID: "
-        );
-
-        if (!scanner.hasNextLine()) {
-            return;
-        }
-
-        String ownerId =
-                scanner.nextLine().trim();
-
-
-        System.out.print(
-                "Enter vehicle registration number "
-                        + "(e.g. PB65AB1234): "
-        );
-
-        if (!scanner.hasNextLine()) {
-            return;
-        }
-
-        String regNumber =
-                scanner.nextLine().trim();
-
-
-        System.out.print(
-                "Enter category "
-                        + "(CAR, BUS, or TRUCK): "
-        );
-
-        if (!scanner.hasNextLine()) {
-            return;
-        }
-
-        String category =
-                scanner.nextLine().trim();
-
-
-        try {
-
-            Vehicle vehicle =
-                    vehicleService.registerVehicle(
-                            ownerId,
-                            regNumber,
-                            category
-                    );
-
-            System.out.println(
-                    "Vehicle registered: "
-                            + vehicle
-            );
-
-        } catch (Exception exception) {
-
-            System.out.println(
-                    "Error: "
-                            + exception.getMessage()
-            );
         }
     }
 

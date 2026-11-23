@@ -1,42 +1,64 @@
 package service;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import model.Owner;
+import storage.InMemoryStore;
+import util.IdGenerator;
 
 public class OwnerService {
 
-    private final List<Owner> registeredOwners = new ArrayList<>();
-    private int nextOwnerNumber = 1;
+    private final InMemoryStore store;
+
+    public OwnerService(InMemoryStore store) {
+        this.store = store;
+    }
+
+    // Default constructor for backwards compatibility
+    public OwnerService() {
+        this(new InMemoryStore());
+    }
 
     public Owner registerOwner(String ownerName) {
-        String ownerId = "OWN-" + nextOwnerNumber;
+        String ownerId = IdGenerator.nextOwnerId();
         Owner newOwner = new Owner(ownerId, ownerName);
 
-        registeredOwners.add(newOwner);
-        nextOwnerNumber++;
+        store.addOwner(newOwner);
         return newOwner;
     }
 
     public Owner findOwnerById(String ownerId) {
-        for (Owner owner : registeredOwners) {
-            if (owner.getOwnerId().equalsIgnoreCase(ownerId)) {
-                return owner;
+        if (ownerId == null) {
+            return null;
+        }
+
+        Owner owner = store.getOwner(ownerId.trim());
+        if (owner != null) {
+            return owner;
+        }
+
+        for (Owner o : store.getOwners()) {
+            if (o.getOwnerId().equalsIgnoreCase(ownerId.trim())) {
+                return o;
             }
         }
 
         return null;
     }
 
+    public List<Owner> getOwners() {
+        return store.getOwners();
+    }
+
     public void displayOwners() {
-        if (registeredOwners.isEmpty()) {
+        List<Owner> owners = store.getOwners();
+        if (owners.isEmpty()) {
             System.out.println("No owners registered yet.");
             return;
         }
 
         System.out.println("Registered owners:");
-        for (Owner owner : registeredOwners) {
+        for (Owner owner : owners) {
             System.out.println(owner);
         }
     }

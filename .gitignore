@@ -6,4 +6,7 @@ bin/
 # Editor settings
 .vscode/
 .idea/
+*.iml
 
+# Temporary build lists
+sources.txt

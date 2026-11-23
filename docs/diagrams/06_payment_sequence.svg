@@ -1,0 +1,106 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 800" width="100%" height="100%" style="background:#ffffff; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;">
+  <defs>
+    <filter id="shadow6" x="-3%" y="-3%" width="106%" height="106%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-opacity="0.08"/>
+    </filter>
+    <marker id="seqArrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#1e293b"/>
+    </marker>
+    <marker id="seqReturn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M 8 1 L 0 5 L 8 9 z" fill="#3b82f6"/>
+    </marker>
+  </defs>
+
+  <!-- Title -->
+  <text x="550" y="38" text-anchor="middle" font-size="24" font-weight="700" fill="#0f172a">TagNex Toll Payment Sequence Diagram</text>
+  <text x="550" y="62" text-anchor="middle" font-size="14" fill="#64748b">Success path plus early replay and failure alternatives. All calls execute under coordinator monitor.</text>
+
+  <!-- Lifeline Headers -->
+  <!-- 1. TollMenu -->
+  <g transform="translate(100, 90)" filter="url(#shadow6)">
+    <rect width="160" height="45" rx="6" fill="#f8fafc" stroke="#475569" stroke-width="2"/>
+    <text x="80" y="27" text-anchor="middle" font-size="14" font-weight="700" fill="#0f172a">TollMenu</text>
+  </g>
+  <line x1="180" y1="135" x2="180" y2="720" stroke="#cbd5e1" stroke-width="1.8" stroke-dasharray="5 5"/>
+
+  <!-- 2. TollPaymentService -->
+  <g transform="translate(360, 90)" filter="url(#shadow6)">
+    <rect width="200" height="45" rx="6" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+    <text x="100" y="27" text-anchor="middle" font-size="14" font-weight="700" fill="#1e40af">TollPaymentService</text>
+  </g>
+  <line x1="460" y1="135" x2="460" y2="720" stroke="#93c5fd" stroke-width="2" stroke-dasharray="5 5"/>
+
+  <!-- 3. Services and Wallet -->
+  <g transform="translate(640, 90)" filter="url(#shadow6)">
+    <rect width="180" height="45" rx="6" fill="#f0fdf4" stroke="#16a34a" stroke-width="2"/>
+    <text x="90" y="27" text-anchor="middle" font-size="14" font-weight="700" fill="#15803d">Services &amp; Wallet</text>
+  </g>
+  <line x1="730" y1="135" x2="730" y2="720" stroke="#86efac" stroke-width="1.8" stroke-dasharray="5 5"/>
+
+  <!-- 4. InMemoryStore -->
+  <g transform="translate(890, 90)" filter="url(#shadow6)">
+    <rect width="160" height="45" rx="6" fill="#faf5ff" stroke="#9333ea" stroke-width="2"/>
+    <text x="80" y="27" text-anchor="middle" font-size="14" font-weight="700" fill="#7e22ce">InMemoryStore</text>
+  </g>
+  <line x1="970" y1="135" x2="970" y2="720" stroke="#d8b4fe" stroke-width="1.8" stroke-dasharray="5 5"/>
+
+  <!-- Coordinator Monitor Activation Box -->
+  <rect x="453" y="170" width="14" height="470" rx="4" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+
+  <!-- STEP 1: process(request) -->
+  <line x1="180" y1="175" x2="453" y2="175" stroke="#1e293b" stroke-width="2" marker-end="url(#seqArrow)"/>
+  <text x="310" y="168" text-anchor="middle" font-size="13" font-weight="600" fill="#1e293b">1. process(TollRequest)</text>
+
+  <!-- STEP 2: passage(id): cache check -->
+  <line x1="467" y1="210" x2="970" y2="210" stroke="#1e293b" stroke-width="1.8" marker-end="url(#seqArrow)"/>
+  <text x="700" y="202" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b">2. passage(id): check passageIndex replay cache</text>
+
+  <line x1="970" y1="240" x2="467" y2="240" stroke="#3b82f6" stroke-width="1.5" stroke-dasharray="4 4" marker-end="url(#seqReturn)"/>
+  <text x="700" y="234" text-anchor="middle" font-size="12" fill="#2563eb">return cached TollTransaction (if replay) or null</text>
+
+  <!-- Early Exit Alternative Box: Replay -->
+  <g transform="translate(140, 255)">
+    <rect width="360" height="45" rx="6" fill="#fdf4ff" stroke="#c026d3" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="180" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#86198f">[Replay Path]: Same passage ID &amp; matching payload</text>
+    <text x="180" y="38" text-anchor="middle" font-size="11" fill="#701a75">Immediate return TollReceipt(tx, isReplay=true); No debit</text>
+  </g>
+
+  <!-- STEP 3: find tag, lane, vehicle, wallet; calculate rate -->
+  <line x1="467" y1="325" x2="730" y2="325" stroke="#1e293b" stroke-width="1.8" marker-end="url(#seqArrow)"/>
+  <text x="595" y="318" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b">3. find tag, lane, vehicle, wallet; calculate rate</text>
+
+  <!-- STEP 4: lock tag; verify ACTIVE -->
+  <line x1="467" y1="375" x2="730" y2="375" stroke="#1e293b" stroke-width="1.8" marker-end="url(#seqArrow)"/>
+  <text x="595" y="368" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b">4. lock Tag monitor; verify status == ACTIVE</text>
+
+  <!-- Early Exit: BLOCKED Tag -->
+  <g transform="translate(140, 395)">
+    <rect width="360" height="35" rx="6" fill="#fef2f2" stroke="#ef4444" stroke-width="1" stroke-dasharray="3 3"/>
+    <text x="180" y="22" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">[Tag BLOCKED]: throws TagInactiveException; Gate stays closed</text>
+  </g>
+
+  <!-- STEP 5: lock wallet; debit(amount) -->
+  <line x1="467" y1="460" x2="730" y2="460" stroke="#1e293b" stroke-width="1.8" marker-end="url(#seqArrow)"/>
+  <text x="595" y="452" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b">5. lock Wallet monitor; debit(amountPaise)</text>
+
+  <!-- STEP 6: Return SUCCESS or caught FAILED -->
+  <line x1="730" y1="500" x2="467" y2="500" stroke="#16a34a" stroke-width="1.8" stroke-dasharray="4 4" marker-end="url(#seqReturn)"/>
+  <text x="595" y="492" text-anchor="middle" font-size="12" font-weight="600" fill="#15803d">6. debit SUCCESS  (or caught InsufficientBalanceException ➔ FAILED)</text>
+
+  <!-- STEP 7: recordToll(tx) -->
+  <line x1="467" y1="550" x2="970" y2="550" stroke="#1e293b" stroke-width="1.8" marker-end="url(#seqArrow)"/>
+  <text x="700" y="542" text-anchor="middle" font-size="12" font-weight="600" fill="#1e293b">7. recordToll(tx): atomic append to ledger + passageIndex</text>
+
+  <!-- STEP 8: return TollReceipt -->
+  <line x1="453" y1="620" x2="180" y2="620" stroke="#2563eb" stroke-width="2" marker-end="url(#seqReturn)"/>
+  <text x="310" y="612" text-anchor="middle" font-size="13" font-weight="700" fill="#1e40af">8. return TollReceipt(tx, isReplay)</text>
+
+  <!-- Display & Gate Feedback -->
+  <rect x="80" y="655" width="200" height="40" rx="6" fill="#ffffff" stroke="#16a34a" stroke-width="1.8"/>
+  <text x="180" y="680" text-anchor="middle" font-size="12" font-weight="700" fill="#15803d">If SUCCESS ➔ Gate OPENED</text>
+
+  <!-- Footer summary -->
+  <text x="550" y="760" text-anchor="middle" font-size="12" font-style="italic" fill="#64748b">
+    Early exits: Replay returns previous receipt without re-debiting. Unknown entity or blocked tag rejects before debit. Insufficient funds records a terminal FAILED outcome.
+  </text>
+</svg>

@@ -1,22 +1,28 @@
 package service;
 
-import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 
 import model.Bus;
 import model.Car;
 import model.Owner;
 import model.Truck;
 import model.Vehicle;
+import storage.InMemoryStore;
 
 public class VehicleService {
 
+    private final InMemoryStore store;
     private final OwnerService ownerService;
-    private final Map<String, Vehicle> registeredVehicles = new LinkedHashMap<>();
 
-    public VehicleService(OwnerService ownerService) {
+    public VehicleService(InMemoryStore store, OwnerService ownerService) {
+        this.store = store;
         this.ownerService = ownerService;
+    }
+
+    // Default constructor for backwards compatibility
+    public VehicleService(OwnerService ownerService) {
+        this(new InMemoryStore(), ownerService);
     }
 
     public Vehicle registerVehicle(String ownerId, String registrationNumber, String category) {
@@ -29,7 +35,7 @@ public class VehicleService {
         if (!normalizedRegistration.matches("[A-Z0-9-]{5,15}")) {
             throw new IllegalArgumentException("Registration must have 5 to 15 letters, digits, or hyphens.");
         }
-        if (registeredVehicles.containsKey(normalizedRegistration)) {
+        if (store.getVehicle(normalizedRegistration) != null) {
             throw new IllegalArgumentException("Vehicle registration already exists.");
         }
 
@@ -40,26 +46,34 @@ public class VehicleService {
             default -> throw new IllegalArgumentException("Category must be CAR, BUS, or TRUCK.");
         };
 
-        registeredVehicles.put(normalizedRegistration, vehicle);
+        store.addVehicle(vehicle);
         return vehicle;
     }
 
     public Vehicle findVehicleByRegistration(String registrationNumber) {
+        if (registrationNumber == null) {
+            return null;
+        }
 
         String normalizedRegistration =
                 registrationNumber.trim().toUpperCase(Locale.ROOT);
 
-        return registeredVehicles.get(normalizedRegistration);
+        return store.getVehicle(normalizedRegistration);
+    }
+
+    public List<Vehicle> getVehicles() {
+        return store.getVehicles();
     }
 
     public void displayVehicles() {
-        if (registeredVehicles.isEmpty()) {
+        List<Vehicle> vehicles = store.getVehicles();
+        if (vehicles.isEmpty()) {
             System.out.println("No vehicles registered yet.");
             return;
         }
 
         System.out.println("Registered vehicles:");
-        for (Vehicle vehicle : registeredVehicles.values()) {
+        for (Vehicle vehicle : vehicles) {
             System.out.println(vehicle);
         }
     }
