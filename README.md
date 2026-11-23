@@ -129,18 +129,22 @@ To ensure equal difficulty, technical depth, and clear ownership during viva exa
 
 ### 👤 Khwaish - Toll Operations & Business Engine Lead
 - **Primary Source Files:**
-  - `src/model/TollRate.java`
-  - `src/model/TollRequest.java` (Immutable value object)
-  - `src/model/TollReceipt.java` (Fresh vs replay presentation overloading)
-  - `src/model/TollTransaction.java`
-  - `src/service/PaymentProcessor.java` *(Upcoming: Interface abstraction)*
-  - `src/service/TollRateService.java` *(Upcoming: Rate matrix calculation)*
-  - `src/service/TollPaymentService.java` *(Upcoming: Main toll deduction engine)*
-  - `src/model/TagInactiveException.java` *(Upcoming)*
+  - `src/model/TollRequest.java`: Stores passage ID, tag ID, plaza ID and lane ID.
+  - `src/model/TollRate.java`: Represents toll rates for vehicle categories.
+  - `src/model/TollReceipt.java`: Represents toll payment receipts and supports fresh and replay receipts.
+  - `src/model/TollTransaction.java`: Stores toll transaction information.
+  - `src/service/PaymentProcessor.java`: Interface defining the payment processing contract.
+  - `src/service/TollRateService.java`: Calculates toll charges based on plaza and vehicle category.
+  - `src/service/TollPaymentService.java`: Handles toll request processing, validation, duplicate passage detection, wallet deduction and transaction recording.
+  - `src/model/TagInactiveException.java`: Handles inactive FASTag-related errors.
+  - `src/UI/TollMenu.java`: Provides the toll console menu, normal passage processing, plaza configuration options, and integration of concurrent simulation options.
 - **Key OOP Concepts to Defend in Viva:**
-  - Interface Abstraction: Decoupling payment callers via `PaymentProcessor`.
-  - Constructor Overloading & Chaining: Fresh receipt vs replay receipt generation.
-  - Idempotent Transaction Processing: Deduplication and replay handling of identical passage keys.
+  - Interface abstraction: Defines a clear payment processing contract via `PaymentProcessor`.
+  - Constructor overloading in TollReceipt: Accommodates both standard passage receipts and replay receipts.
+  - Duplicate passage detection and replay protection: Prevents double deductions by recognizing existing passage IDs.
+  - Exception handling: Manages inactive tag states and validations with `TagInactiveException`.
+  - Synchronized payment processing: Ensures thread safety during balance deductions and transaction logging.
+  - Integration of toll operations with the console menu: Wires toll processing, configuration, and simulation into `TollMenu`.
 
 ---
 
