@@ -10,6 +10,10 @@ public class InputReader {
         scanner = new Scanner(System.in);
     }
 
+    public InputReader(Scanner scanner) {
+        this.scanner = scanner;
+    }
+
     public String readLine() {
         return scanner.nextLine().trim();
     }
@@ -40,8 +44,12 @@ public class InputReader {
 
             try {
                 return Integer.parseInt(value);
+
             } catch (NumberFormatException e) {
-                System.out.println("Please enter a valid number.");
+
+                System.out.println(
+                        "Please enter a valid number."
+                );
             }
         }
     }
@@ -56,8 +64,12 @@ public class InputReader {
 
             try {
                 return Long.parseLong(value);
+
             } catch (NumberFormatException e) {
-                System.out.println("Please enter a valid number.");
+
+                System.out.println(
+                        "Please enter a valid number."
+                );
             }
         }
     }
