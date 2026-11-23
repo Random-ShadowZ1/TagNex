@@ -22,6 +22,8 @@ public class InMemoryStore {
     private final Map<String, Owner> owners;
     private final Map<String, Vehicle> vehicles;
     private final Map<String, TollRate> rates;
+    private final Set<String> taggedVehicles;
+    private final Map<String, TollTransaction> passageIndex;
 
     public InMemoryStore() {
         plazas = new LinkedHashMap<>();
@@ -32,101 +34,146 @@ public class InMemoryStore {
         owners = new LinkedHashMap<>();
         vehicles = new LinkedHashMap<>();
         rates = new LinkedHashMap<>();
+        taggedVehicles = new HashSet<>();
+        passageIndex = new HashMap<>();
     }
 
-    public void addOwner(Owner owner) {
+    public synchronized void addOwner(Owner owner) {
         owners.put(owner.getOwnerId(), owner);
     }
 
-    public Owner getOwner(String id) {
+    public synchronized Owner getOwner(String id) {
         return owners.get(id);
     }
 
-    public List<Owner> getOwners() {
+    public synchronized List<Owner> getOwners() {
         return new ArrayList<>(owners.values());
     }
 
-    public void addVehicle(Vehicle vehicle) {
+    public synchronized void addVehicle(Vehicle vehicle) {
         vehicles.put(vehicle.getRegistrationNumber(), vehicle);
     }
 
-    public Vehicle getVehicle(String registration) {
+    public synchronized Vehicle getVehicle(String registration) {
         return vehicles.get(registration);
     }
 
-    public List<Vehicle> getVehicles() {
+    public synchronized List<Vehicle> getVehicles() {
         return new ArrayList<>(vehicles.values());
     }
 
-    public void addWallet(Wallet wallet) {
+    public synchronized void addWallet(Wallet wallet) {
         wallets.put(wallet.getWalletId(), wallet);
     }
 
-    public Wallet getWallet(String id) {
+    public synchronized Wallet getWallet(String id) {
         return wallets.get(id);
     }
 
-    public List<Wallet> getWallets() {
+    public synchronized List<Wallet> getWallets() {
         return new ArrayList<>(wallets.values());
     }
 
-    public void addTag(Tag tag) {
+    public synchronized void addTag(Tag tag) {
         tags.put(tag.getTagId(), tag);
+        taggedVehicles.add(tag.getRegistrationNumber());
     }
 
-    public Tag getTag(String id) {
+    public synchronized Tag getTag(String id) {
         return tags.get(id);
     }
 
-    public List<Tag> getTags() {
+    public synchronized List<Tag> getTags() {
         return new ArrayList<>(tags.values());
     }
 
-    public void addPlaza(TollPlaza plaza) {
+    public synchronized void addPlaza(TollPlaza plaza) {
         plazas.put(plaza.getPlazaId(), plaza);
     }
 
-    public TollPlaza getPlaza(String id) {
+    public synchronized TollPlaza getPlaza(String id) {
         return plazas.get(id);
     }
 
-    public List<TollPlaza> getPlazas() {
+    public synchronized List<TollPlaza> getPlazas() {
         return new ArrayList<>(plazas.values());
     }
 
-    public void addLane(TollLane lane) {
+    public synchronized void addLane(TollLane lane) {
         lanes.put(lane.getLaneId(), lane);
     }
 
-    public TollLane getLane(String id) {
+    public synchronized TollLane getLane(String id) {
         return lanes.get(id);
     }
 
-    public List<TollLane> getLanes() {
+    public synchronized List<TollLane> getLanes() {
         return new ArrayList<>(lanes.values());
     }
 
-    public void setRate(TollRate rate) {
-        String key = rate.getPlazaId() + "-" + rate.getCategory();
+    public synchronized void setRate(TollRate rate) {
+        String key =
+                rate.getPlazaId() + "-" + rate.getCategory();
+
         rates.put(key, rate);
     }
 
-    public TollRate getRate(String plazaId, String category) {
-        String key = plazaId + "-" + category;
+    public synchronized TollRate getRate(
+            String plazaId,
+            String category) {
+
+        String key =
+                plazaId + "-" + category;
+
         return rates.get(key);
     }
 
-    public List<TollRate> getRates() {
+    public synchronized List<TollRate> getRates() {
         return new ArrayList<>(rates.values());
     }
 
-    public void addTransaction(Transaction transaction) {
+    public synchronized void addTransaction(
+            Transaction transaction) {
+
+        transactions.add(transaction);
+
+        if (transaction instanceof TollTransaction) {
+
+            TollTransaction tollTransaction =
+                    (TollTransaction) transaction;
+
+            passageIndex.put(
+                    tollTransaction.getTransactionId(),
+                    tollTransaction
+            );
+        }
+    }
+
+    public synchronized void recordRecharge(
+            Transaction transaction) {
+
         transactions.add(transaction);
     }
 
-    public Transaction getTransaction(String id) {
+    public synchronized void recordToll(
+            TollTransaction transaction) {
+
+        transactions.add(transaction);
+
+        passageIndex.put(
+                transaction.getTransactionId(),
+                transaction
+        );
+    }
+
+    public synchronized Transaction getTransaction(
+            String id) {
+
         for (Transaction transaction : transactions) {
-            if (transaction.getTransactionId().equals(id)) {
+
+            if (transaction.getTransactionId()
+                    .equals(id)) {
+
                 return transaction;
             }
         }
@@ -134,21 +181,13 @@ public class InMemoryStore {
         return null;
     }
 
-    public TollTransaction passage(String id) {
-        for (Transaction transaction : transactions) {
-            if (transaction instanceof TollTransaction) {
-                TollTransaction tollTransaction = (TollTransaction) transaction;
+    public synchronized TollTransaction passage(
+            String id) {
 
-                if (tollTransaction.getTransactionId().equals(id)) {
-                    return tollTransaction;
-                }
-            }
-        }
-
-        return null;
+        return passageIndex.get(id);
     }
 
-    public List<Transaction> getTransactions() {
+    public synchronized List<Transaction> getTransactions() {
         return new ArrayList<>(transactions);
     }
 }
