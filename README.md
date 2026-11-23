@@ -13,6 +13,7 @@ Inspired by the academic evaluation framework (as seen in the reference Banking 
 - **Collections Framework:** Canonical `LinkedHashMap` for predictable order, `HashSet` for uniqueness, `ArrayList` for transactional ledgers, and `Comparable` for vehicle sorting.
 - **Robust Exception Handling:** Hierarchy of unchecked custom domain exceptions (`InsufficientBalanceException`, `InvalidInputException`, `RecordNotFoundException`, `TagInactiveException`).
 - **High-Precision Finance:** Exact decimal-to-paise conversion (`Money.java`) eliminating IEEE 754 floating-point drift.
+- **Wallet & FASTag Operations:** Create and recharge wallets, view balances and wallet history, find wallets by owner or low balance, issue FASTags to vehicles, and manage tag status.
 - **Multithreading & Synchronization:** Concurrent lane simulations using `Runnable`, `Thread.start()`, `Thread.join()`, and `synchronized` monitor locks preventing race conditions.
 - **In-Memory Storage:** Centralized, thread-safe session store (`InMemoryStore`) managing entities without database overhead.
 
@@ -36,15 +37,18 @@ TagNex enforces real-world FASTag and tolling business constraints:
 ```
 
 1. **Owner-Vehicle-Wallet Linkage:**
-   - An Owner can own multiple Vehicles and open multiple Wallets.
+   - Vehicles and wallets are associated with an owner ID; one owner can be associated with multiple Vehicles and Wallets.
    - A FASTag binds a single Vehicle to a specific Wallet.
    - **Ownership Integrity:** A FASTag can *only* be issued if the linked Vehicle and the designated Wallet belong to the **exact same Owner**. Cross-owner funding is strictly rejected.
+   - Duplicate FASTag issuance for a vehicle is rejected. Tags can be `ACTIVE` or `BLOCKED`; service methods support lookup by tag ID or vehicle registration.
 2. **Exact Paise Financial Accounting:**
    - All internal wallet balances, recharges, and toll amounts are stored as `long` integer paise (1 INR = 100 paise).
    - Decimal inputs (e.g. `150.50`) are parsed via `BigDecimal` into exact paise (`15050`), preventing balance degradation.
-3. **Registration & Normalization:**
+   - Successful wallet recharges are recorded in the shared transaction store. Transaction records include the transaction ID, wallet ID, amount, balance after the transaction, status, and timestamp.
+3. **Wallet Queries:** Wallets can be listed, filtered by owner ID, and checked against a caller-supplied low-balance threshold. Wallet history returns the stored transactions for that wallet.
+4. **Registration & Normalization:**
    - Vehicle registration numbers are validated using strict alphanumeric patterns (`[A-Z0-9-]{5,15}`) and stored in normalized uppercase without internal spaces.
-4. **Idempotency & Replay Protection:**
+5. **Idempotency & Replay Protection:**
    - Passage IDs uniquely identify toll events. A duplicate passage request with identical details returns the previously recorded receipt without charging the wallet twice. Conflicting requests under an existing passage ID are rejected.
 
 ---
@@ -114,11 +118,11 @@ To ensure equal difficulty, technical depth, and clear ownership during viva exa
   - `src/model/InsufficientBalanceException.java`, `InvalidInputException.java`, `RecordNotFoundException.java`
   - `src/service/WalletService.java`
   - `src/service/TagService.java`
+  - `src/model/RechargeTransaction.java` (Recharge entries in the shared transaction store)
   - `src/thread/TollTask.java` & `src/thread/TollSimulation.java` *(Upcoming: Multithreading)*
-  - `src/model/RechargeTransaction.java` *(Upcoming: Ledger entry)*
 - **Key OOP Concepts to Defend in Viva:**
-  - Concurrency & Thread Synchronization: How `synchronized` blocks protect wallet balances from race conditions.
-  - Thread Lifecycle: Using `Runnable`, `Thread.start()`, and `Thread.join()` for deterministic batch completion.
+  - Wallet & FASTag Services: Recharge history, owner and low-balance wallet queries, ownership validation, duplicate-tag prevention, and status changes.
+  - Financial Precision: Integer-paise accounting with `BigDecimal` input conversion.
   - Domain Exception Design: Checked vs unchecked exceptions and financial bounds checking.
 
 ---
@@ -174,7 +178,7 @@ Currently, domain exceptions and utility helpers reside inside `src/model/` so t
 2. **Step 2 (Active Development):**
    - Khwaish completes `TollRateService` and `TollPaymentService`.
    - Piyush adds `Owner`/`Vehicle` to `InMemoryStore` and creates `ReportService` + `DemoData`.
-   - Aarzoo implements `TollSimulation` (Multithreading) and `RechargeTransaction`.
+   - Aarzoo's wallet recharge ledger is integrated; `TollSimulation` (Multithreading) remains planned.
 3. **Step 3 (Coordinated Refactoring - Recommended Integration Point):**
    - Once all logic compiles, perform a single 10-minute structural reorganization:
      - Relocate exceptions to `src/exception/`
@@ -230,6 +234,21 @@ java -cp bin app.TagNexApplication
 0. Exit
 ```
 
+The **Wallets & FASTags** submenu provides these options:
+
+```text
+1. Create wallet for owner
+2. Recharge wallet
+3. List all wallets
+4. Issue FASTag to vehicle
+5. List all FASTags
+6. Change Tag status (ACTIVE / BLOCKED)
+7. View wallet transaction history
+8. View wallets by owner
+9. View low-balance wallets
+0. Back to Main Menu
+```
+
 ### Complete End-to-End Test Sequence:
 1. **Register Owner:** Menu `1` -> `1`, enter `Aarav Sharma`. System assigns ID `OWN-1`.
 2. **Register Vehicle:** Menu `1` -> `4`, enter Owner ID `OWN-1`, registration `PB03AB1234`, category `CAR`.
@@ -238,3 +257,6 @@ java -cp bin app.TagNexApplication
 5. **Issue FASTag:** Menu `2` -> `4`, enter registration `PB03AB1234` and Wallet ID `WAL-101`. The system verifies matching ownership and generates `TAG-101`.
 6. **Configure Plaza & Lane:** Menu `3` -> `1`, add Plaza `P1` (`Delhi Expressway`). Menu `3` -> `2`, add Lane `L1` under `P1`.
 7. **Inspect Hierarchy:** Menu `3` -> `3` to inspect configured plazas and assigned lanes.
+8. **View Wallet History:** Menu `2` -> `7`, enter `WAL-101`. Recharge and toll transaction details are shown when present.
+9. **View Owner Wallets:** Menu `2` -> `8`, enter `OWN-1` to list that owner's wallets and balances.
+10. **Check Low Balances:** Menu `2` -> `9`, enter a threshold (for example, `100`) to list wallets below it.
