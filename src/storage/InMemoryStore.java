@@ -3,6 +3,8 @@ package storage;
 import model.TollLane;
 import model.TollPlaza;
 import model.Transaction;
+import model.TollTransaction;
+import model.TollRate;
 import model.Wallet;
 import model.Tag;
 import model.Owner;
@@ -19,6 +21,7 @@ public class InMemoryStore {
     private final Map<String, Tag> tags;
     private final Map<String, Owner> owners;
     private final Map<String, Vehicle> vehicles;
+    private final Map<String, TollRate> rates;
 
     public InMemoryStore() {
         plazas = new LinkedHashMap<>();
@@ -28,6 +31,7 @@ public class InMemoryStore {
         tags = new LinkedHashMap<>();
         owners = new LinkedHashMap<>();
         vehicles = new LinkedHashMap<>();
+        rates = new LinkedHashMap<>();
     }
 
     public void addOwner(Owner owner) {
@@ -54,6 +58,30 @@ public class InMemoryStore {
         return new ArrayList<>(vehicles.values());
     }
 
+    public void addWallet(Wallet wallet) {
+        wallets.put(wallet.getWalletId(), wallet);
+    }
+
+    public Wallet getWallet(String id) {
+        return wallets.get(id);
+    }
+
+    public List<Wallet> getWallets() {
+        return new ArrayList<>(wallets.values());
+    }
+
+    public void addTag(Tag tag) {
+        tags.put(tag.getTagId(), tag);
+    }
+
+    public Tag getTag(String id) {
+        return tags.get(id);
+    }
+
+    public List<Tag> getTags() {
+        return new ArrayList<>(tags.values());
+    }
+
     public void addPlaza(TollPlaza plaza) {
         plazas.put(plaza.getPlazaId(), plaza);
     }
@@ -78,35 +106,49 @@ public class InMemoryStore {
         return new ArrayList<>(lanes.values());
     }
 
+    public void setRate(TollRate rate) {
+        String key = rate.getPlazaId() + "-" + rate.getCategory();
+        rates.put(key, rate);
+    }
+
+    public TollRate getRate(String plazaId, String category) {
+        String key = plazaId + "-" + category;
+        return rates.get(key);
+    }
+
+    public List<TollRate> getRates() {
+        return new ArrayList<>(rates.values());
+    }
+
     public void addTransaction(Transaction transaction) {
         transactions.add(transaction);
     }
 
+    public Transaction getTransaction(String id) {
+        for (Transaction transaction : transactions) {
+            if (transaction.getTransactionId().equals(id)) {
+                return transaction;
+            }
+        }
+
+        return null;
+    }
+
+    public TollTransaction passage(String id) {
+        for (Transaction transaction : transactions) {
+            if (transaction instanceof TollTransaction) {
+                TollTransaction tollTransaction = (TollTransaction) transaction;
+
+                if (tollTransaction.getTransactionId().equals(id)) {
+                    return tollTransaction;
+                }
+            }
+        }
+
+        return null;
+    }
+
     public List<Transaction> getTransactions() {
         return new ArrayList<>(transactions);
-    }
-
-    public void addWallet(Wallet wallet) {
-        wallets.put(wallet.getWalletId(), wallet);
-    }
-
-    public Wallet getWallet(String id) {
-        return wallets.get(id);
-    }
-
-    public List<Wallet> getWallets() {
-        return new ArrayList<>(wallets.values());
-    }
-
-    public void addTag(Tag tag) {
-        tags.put(tag.getTagId(), tag);
-    }
-
-    public Tag getTag(String id) {
-        return tags.get(id);
-    }
-
-    public List<Tag> getTags() {
-        return new ArrayList<>(tags.values());
     }
 }
