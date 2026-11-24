@@ -19,15 +19,7 @@ import storage.InMemoryStore;
  * Demo data has intentionally been disabled.
  *
  * TagNex now starts with a clean in-memory store.
- *
- * This prevents:
- *
- *      demo wallet transactions
- *      demo toll transactions
- *      demo collections
- *      demo reports
- *
- * from mixing with the user's real test transactions.
+ * This prevents demo transactions from mixing with the user's real test data.
  */
 public final class DemoData {
 
@@ -48,20 +40,11 @@ public final class DemoData {
          * NO DEMO DATA.
          *
          * The application starts empty.
-         *
-         * The user must create:
-         *
-         * Owner
-         * Vehicle
-         * Wallet
-         * FASTag
-         * Toll Plaza
-         *
+         * The user must create Owner, Vehicle, Wallet, FASTag, and Toll Plaza
          * manually through the application.
          *
-         * Once a toll payment is made, that payment is
-         * stored as a real TollTransaction and appears
-         * in Reports.
+         * Once a toll payment is made, it is stored as a real TollTransaction
+         * and appears in Reports.
          */
     }
 }
