@@ -8,6 +8,7 @@ import model.Tag;
 import model.TagStatus;
 import model.TollLane;
 import model.TollPlaza;
+import model.Vehicle;
 import model.Transaction;
 import model.Wallet;
 
@@ -29,28 +30,24 @@ import UI.TollMenu;
 
 import util.DemoData;
 import util.InputReader;
+import util.IdGenerator;
 
 
 public class TagNexApplication {
 
     public static void main(String[] args) {
 
-        // ==========================================
-        // CREATE SHARED STORE
-        // ==========================================
-
-        InMemoryStore store = new InMemoryStore();
-
-
-        // ==========================================
-        // CREATE SERVICES
-        // ==========================================
+        InMemoryStore store =
+                new InMemoryStore();
 
         OwnerService ownerService =
                 new OwnerService(store);
 
         VehicleService vehicleService =
-                new VehicleService(store, ownerService);
+                new VehicleService(
+                        store,
+                        ownerService
+                );
 
         WalletService walletService =
                 new WalletService(store);
@@ -84,28 +81,20 @@ public class TagNexApplication {
         ReportService reportService =
                 new ReportService(store);
 
-
-        // ==========================================
-        // CREATE ONE SHARED INPUT READER
-        // ==========================================
-
         Scanner scanner =
                 new Scanner(System.in);
 
         InputReader input =
                 new InputReader(scanner);
 
-
-        // ==========================================
-        // CREATE MENUS
-        // ==========================================
-
         TollMenu tollMenu =
                 new TollMenu(
                         input,
                         paymentProcessor,
                         plazaService,
-                        tollRateService
+                        tollRateService,
+                        tagService,
+                        vehicleService
                 );
 
         RegistrationMenu registrationMenu =
@@ -119,14 +108,17 @@ public class TagNexApplication {
                 new ReportMenu(
                         input,
                         reportService,
-                        walletService
+                        walletService,
+                        tagService,
+                        vehicleService
                 );
 
-
-        // ==========================================
-        // LOAD DEMO DATA
-        // ==========================================
-
+        /*
+         * DemoData is intentionally empty now.
+         *
+         * Keeping this call means the rest of the application's
+         * initialization structure does not need to change.
+         */
         DemoData.seed(
                 store,
                 ownerService,
@@ -134,13 +126,8 @@ public class TagNexApplication {
                 walletService,
                 tagService,
                 plazaService,
-                tollRateService
+                paymentProcessor
         );
-
-
-        // ==========================================
-        // MAIN APPLICATION LOOP
-        // ==========================================
 
         try {
 
@@ -158,7 +145,6 @@ public class TagNexApplication {
                 System.out.println("0. Exit");
                 System.out.print("Enter your choice: ");
 
-
                 if (!scanner.hasNextLine()) {
                     return;
                 }
@@ -166,43 +152,24 @@ public class TagNexApplication {
                 String choice =
                         scanner.nextLine().trim();
 
-
                 switch (choice) {
-
-                    // ==================================
-                    // OWNERS & VEHICLES
-                    // ==================================
 
                     case "1" ->
                             registrationMenu.run();
-
-
-                    // ==================================
-                    // WALLETS & FASTAGS
-                    // ==================================
 
                     case "2" ->
                             handleWalletTagMenu(
                                     scanner,
                                     walletService,
-                                    tagService
+                                    tagService,
+                                    vehicleService
                             );
-
-
-                    // ==================================
-                    // TOLL INFRASTRUCTURE
-                    // ==================================
 
                     case "3" ->
                             handlePlazaMenu(
                                     scanner,
                                     plazaService
                             );
-
-
-                    // ==================================
-                    // TOLL PROCESSING
-                    // ==================================
 
                     case "4" -> {
 
@@ -212,7 +179,8 @@ public class TagNexApplication {
 
                         } catch (InterruptedException e) {
 
-                            Thread.currentThread().interrupt();
+                            Thread.currentThread()
+                                    .interrupt();
 
                             System.out.println(
                                     "Toll processing was interrupted."
@@ -220,18 +188,8 @@ public class TagNexApplication {
                         }
                     }
 
-
-                    // ==================================
-                    // REPORTS
-                    // ==================================
-
                     case "5" ->
                             reportMenu.run();
-
-
-                    // ==================================
-                    // EXIT
-                    // ==================================
 
                     case "0" -> {
 
@@ -241,7 +199,6 @@ public class TagNexApplication {
 
                         return;
                     }
-
 
                     default ->
                             System.out.println(
@@ -256,44 +213,66 @@ public class TagNexApplication {
         }
     }
 
-
-    // ==========================================
-    // 2. WALLET & TAG MENU
-    // ==========================================
+    // ==========================================================
+    // WALLET & TAG MENU
+    // ==========================================================
 
     private static void handleWalletTagMenu(
             Scanner scanner,
             WalletService walletService,
-            TagService tagService) {
+            TagService tagService,
+            VehicleService vehicleService) {
 
         while (true) {
 
             System.out.println();
-            System.out.println("--- Wallets & FASTags Menu ---");
-            System.out.println("1. Create wallet for owner");
-            System.out.println("2. Recharge wallet");
-            System.out.println("3. List all wallets");
-            System.out.println("4. Issue FASTag to vehicle");
-            System.out.println("5. List all FASTags");
+            System.out.println(
+                    "--- Wallets & FASTags Menu ---"
+            );
+
+            System.out.println(
+                    "1. Create wallet for owner"
+            );
+
+            System.out.println(
+                    "2. Recharge wallet"
+            );
+
+            System.out.println(
+                    "3. List all wallets"
+            );
+
+            System.out.println(
+                    "4. Issue FASTag to vehicle"
+            );
+
+            System.out.println(
+                    "5. List all FASTags"
+            );
+
             System.out.println(
                     "6. Change Tag status (ACTIVE / BLOCKED)"
             );
+
             System.out.println(
                     "7. View wallet transaction history"
             );
+
             System.out.println(
                     "8. View wallets by owner"
             );
+
             System.out.println(
                     "9. View low-balance wallets"
             );
+
             System.out.println(
                     "0. Back to Main Menu"
             );
+
             System.out.print(
                     "Enter your choice: "
             );
-
 
             if (!scanner.hasNextLine()) {
                 return;
@@ -301,7 +280,6 @@ public class TagNexApplication {
 
             String choice =
                     scanner.nextLine().trim();
-
 
             switch (choice) {
 
@@ -317,7 +295,6 @@ public class TagNexApplication {
 
                     String ownerId =
                             scanner.nextLine().trim();
-
 
                     try {
 
@@ -341,7 +318,6 @@ public class TagNexApplication {
                     }
                 }
 
-
                 case "2" -> {
 
                     System.out.print(
@@ -355,7 +331,6 @@ public class TagNexApplication {
                     String walletId =
                             scanner.nextLine().trim();
 
-
                     System.out.print(
                             "Enter recharge amount in Rs "
                                     + "(e.g. 500 or 150.50): "
@@ -368,23 +343,36 @@ public class TagNexApplication {
                     String amountStr =
                             scanner.nextLine().trim();
 
-
                     try {
 
-                        long paise =
+                        long amountPaise =
                                 Money.parse(
                                         amountStr
                                 );
 
+                        walletService.recharge(
+                                walletId,
+                                amountPaise
+                        );
+
                         Wallet wallet =
-                                walletService.recharge(
-                                        walletId,
-                                        paise
+                                walletService.find(
+                                        walletId
                                 );
 
                         System.out.println(
-                                "Recharge successful! "
-                                        + "New Balance: "
+                                "Wallet recharged successfully."
+                        );
+
+                        System.out.println(
+                                "Amount added: "
+                                        + Money.format(
+                                                amountPaise
+                                        )
+                        );
+
+                        System.out.println(
+                                "New balance: "
                                         + Money.format(
                                                 wallet.getBalance()
                                         )
@@ -399,328 +387,28 @@ public class TagNexApplication {
                     }
                 }
 
-
                 case "3" -> {
+
+                    System.out.println(
+                            "\n===== ALL WALLETS ====="
+                    );
 
                     List<Wallet> wallets =
                             walletService.list();
 
-
                     if (wallets.isEmpty()) {
 
                         System.out.println(
-                                "No wallets created yet."
+                                "No wallets found."
                         );
 
                     } else {
-
-                        System.out.println(
-                                "Registered Wallets:"
-                        );
-
-                        for (Wallet w :
-                                wallets) {
-
-                            System.out.println(
-                                    "- "
-                                            + w.getWalletId()
-                                            + " (Owner: "
-                                            + w.getOwnerId()
-                                            + ", Balance: "
-                                            + Money.format(
-                                                    w.getBalance()
-                                            )
-                                            + ")"
-                            );
-                        }
-                    }
-                }
-
-
-                case "4" -> {
-
-                    System.out.print(
-                            "Enter vehicle registration number: "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String reg =
-                            scanner.nextLine().trim();
-
-
-                    System.out.print(
-                            "Enter Wallet ID to link: "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String walletId =
-                            scanner.nextLine().trim();
-
-
-                    try {
-
-                        Tag tag =
-                                tagService.issue(
-                                        reg,
-                                        walletId
-                                );
-
-                        System.out.println(
-                                "Tag issued successfully! "
-                                        + "Tag ID: "
-                                        + tag.getTagId()
-                                        + " (Status: "
-                                        + tag.getStatus()
-                                        + ")"
-                        );
-
-                    } catch (Exception ex) {
-
-                        System.out.println(
-                                "Error: "
-                                        + ex.getMessage()
-                        );
-                    }
-                }
-
-
-                case "5" -> {
-
-                    List<Tag> tags =
-                            tagService.list();
-
-
-                    if (tags.isEmpty()) {
-
-                        System.out.println(
-                                "No FASTags issued yet."
-                        );
-
-                    } else {
-
-                        System.out.println(
-                                "Issued FASTags:"
-                        );
-
-                        for (Tag t :
-                                tags) {
-
-                            System.out.println(
-                                    "- "
-                                            + t.getTagId()
-                                            + " -> Vehicle: "
-                                            + t.getRegistrationNumber()
-                                            + ", Wallet: "
-                                            + t.getWalletId()
-                                            + ", Status: "
-                                            + t.getStatus()
-                            );
-                        }
-                    }
-                }
-
-
-                case "6" -> {
-
-                    System.out.print(
-                            "Enter Tag ID: "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String tagId =
-                            scanner.nextLine().trim();
-
-
-                    System.out.print(
-                            "Enter new status "
-                                    + "(ACTIVE or BLOCKED): "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String statusStr =
-                            scanner.nextLine()
-                                    .trim()
-                                    .toUpperCase();
-
-
-                    try {
-
-                        TagStatus status =
-                                TagStatus.valueOf(
-                                        statusStr
-                                );
-
-                        tagService.setStatus(
-                                tagId,
-                                status
-                        );
-
-                        System.out.println(
-                                "Tag "
-                                        + tagId
-                                        + " status updated to "
-                                        + status
-                        );
-
-                    } catch (
-                            IllegalArgumentException ex) {
-
-                        System.out.println(
-                                "Invalid status. "
-                                        + "Choose either ACTIVE "
-                                        + "or BLOCKED."
-                        );
-
-                    } catch (Exception ex) {
-
-                        System.out.println(
-                                "Error: "
-                                        + ex.getMessage()
-                        );
-                    }
-                }
-
-
-                case "7" -> {
-
-                    System.out.print(
-                            "Enter Wallet ID: "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String walletId =
-                            scanner.nextLine().trim();
-
-
-                    try {
-
-                        List<Transaction> transactions =
-                                walletService.history(
-                                        walletId
-                                );
-
-
-                        if (transactions.isEmpty()) {
-
-                            System.out.println(
-                                    "No transactions found "
-                                            + "for this wallet."
-                            );
-
-                        } else {
-
-                            System.out.println(
-                                    "\n===== WALLET TRANSACTION HISTORY ====="
-                            );
-
-
-                            for (Transaction transaction :
-                                    transactions) {
-
-                                System.out.println(
-                                        "----------------------------------"
-                                );
-
-                                System.out.println(
-                                        "Transaction ID: "
-                                                + transaction
-                                                .getTransactionId()
-                                );
-
-                                System.out.println(
-                                        "Amount: "
-                                                + Money.format(
-                                                        transaction
-                                                        .getAmount()
-                                                )
-                                );
-
-                                System.out.println(
-                                        "Balance After: "
-                                                + Money.format(
-                                                        transaction
-                                                        .getBalanceAfter()
-                                                )
-                                );
-
-                                System.out.println(
-                                        "Status: "
-                                                + transaction
-                                                .getStatus()
-                                );
-
-                                System.out.println(
-                                        "Date/Time: "
-                                                + transaction
-                                                .getTimestamp()
-                                );
-                            }
-                        }
-
-                    } catch (Exception ex) {
-
-                        System.out.println(
-                                "Error: "
-                                        + ex.getMessage()
-                        );
-                    }
-                }
-
-
-                case "8" -> {
-
-                    System.out.print(
-                            "Enter Owner ID: "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String ownerId =
-                            scanner.nextLine().trim();
-
-
-                    List<Wallet> wallets =
-                            walletService.byOwner(
-                                    ownerId
-                            );
-
-
-                    if (wallets.isEmpty()) {
-
-                        System.out.println(
-                                "No wallets found "
-                                        + "for this owner."
-                        );
-
-                    } else {
-
-                        System.out.println(
-                                "\n===== OWNER WALLETS ====="
-                        );
-
 
                         for (Wallet wallet :
                                 wallets) {
 
                             System.out.println(
-                                    "--------------------------------"
+                                    "----------------------------------"
                             );
 
                             System.out.println(
@@ -743,6 +431,252 @@ public class TagNexApplication {
                     }
                 }
 
+                case "4" -> {
+
+                    System.out.print(
+                            "Enter vehicle registration number: "
+                    );
+
+                    if (!scanner.hasNextLine()) {
+                        return;
+                    }
+
+                    String registration =
+                            scanner.nextLine().trim();
+
+                    System.out.print(
+                            "Enter Wallet ID: "
+                    );
+
+                    if (!scanner.hasNextLine()) {
+                        return;
+                    }
+
+                    String walletId =
+                            scanner.nextLine().trim();
+
+                    try {
+
+                        Tag tag =
+                                tagService.issue(
+                                        registration,
+                                        walletId
+                                );
+
+                        System.out.println(
+                                "FASTag issued successfully."
+                        );
+
+                        System.out.println(
+                                "Tag ID: "
+                                        + tag.getTagId()
+                        );
+
+                    } catch (Exception ex) {
+
+                        System.out.println(
+                                "Error: "
+                                        + ex.getMessage()
+                        );
+                    }
+                }
+
+                case "5" -> {
+
+                    System.out.println(
+                            "\n===== ALL FASTAGS ====="
+                    );
+
+                    List<Tag> allTags =
+                            tagService.list();
+
+                    if (allTags.isEmpty()) {
+
+                        System.out.println(
+                                "No FASTags found."
+                        );
+
+                    } else {
+
+                        for (Tag tag :
+                                allTags) {
+
+                            System.out.println(
+                                    "----------------------------------"
+                            );
+
+                            System.out.println(
+                                    "Tag ID: "
+                                            + tag.getTagId()
+                            );
+
+                            System.out.println(
+                                    "Vehicle: "
+                                            + tag.getRegistrationNumber()
+                            );
+
+                            System.out.println(
+                                    "Wallet ID: "
+                                            + tag.getWalletId()
+                            );
+
+                            System.out.println(
+                                    "Status: "
+                                            + tag.getStatus()
+                            );
+                        }
+                    }
+                }
+
+                case "6" -> {
+
+                    System.out.print(
+                            "Enter Tag ID: "
+                    );
+
+                    if (!scanner.hasNextLine()) {
+                        return;
+                    }
+
+                    String tagId =
+                            scanner.nextLine().trim();
+
+                    System.out.print(
+                            "Enter status (ACTIVE/BLOCKED): "
+                    );
+
+                    if (!scanner.hasNextLine()) {
+                        return;
+                    }
+
+                    String status =
+                            scanner.nextLine()
+                                    .trim()
+                                    .toUpperCase();
+
+                    try {
+
+                        TagStatus newStatus =
+                                TagStatus.valueOf(
+                                        status
+                                );
+
+                        tagService.setStatus(
+                                tagId,
+                                newStatus
+                        );
+
+                        System.out.println(
+                                "Tag status updated successfully."
+                        );
+
+                    } catch (Exception ex) {
+
+                        System.out.println(
+                                "Error: "
+                                        + ex.getMessage()
+                        );
+                    }
+                }
+
+                case "7" -> {
+
+                    System.out.print(
+                            "Enter Wallet ID: "
+                    );
+
+                    if (!scanner.hasNextLine()) {
+                        return;
+                    }
+
+                    String walletId =
+                            scanner.nextLine().trim();
+
+                    try {
+
+                        Wallet wallet =
+                                walletService.find(
+                                        walletId
+                                );
+
+                        System.out.println(
+                                "\n===== WALLET HISTORY ====="
+                        );
+
+                        System.out.println(
+                                "Wallet ID: "
+                                        + wallet.getWalletId()
+                        );
+
+                        System.out.println(
+                                "Current Balance: "
+                                        + Money.format(
+                                                wallet.getBalance()
+                                        )
+                        );
+
+                    } catch (Exception ex) {
+
+                        System.out.println(
+                                "Error: "
+                                        + ex.getMessage()
+                        );
+                    }
+                }
+
+                case "8" -> {
+
+                    System.out.print(
+                            "Enter Owner ID: "
+                    );
+
+                    if (!scanner.hasNextLine()) {
+                        return;
+                    }
+
+                    String ownerId =
+                            scanner.nextLine().trim();
+
+                    try {
+
+                        List<Wallet> wallets =
+                                walletService.byOwner(
+                                        ownerId
+                                );
+
+                        if (wallets.isEmpty()) {
+
+                            System.out.println(
+                                    "No wallets found for this owner."
+                            );
+
+                        } else {
+
+                            for (Wallet wallet :
+                                    wallets) {
+
+                                System.out.println(
+                                        "Wallet ID: "
+                                                + wallet.getWalletId()
+                                );
+
+                                System.out.println(
+                                        "Balance: "
+                                                + Money.format(
+                                                        wallet.getBalance()
+                                                )
+                                );
+                            }
+                        }
+
+                    } catch (Exception ex) {
+
+                        System.out.println(
+                                "Error: "
+                                        + ex.getMessage()
+                        );
+                    }
+                }
 
                 case "9" -> {
 
@@ -754,42 +688,31 @@ public class TagNexApplication {
                         return;
                     }
 
-                    String amountStr =
+                    String threshold =
                             scanner.nextLine().trim();
-
 
                     try {
 
-                        long threshold =
+                        long thresholdPaise =
                                 Money.parse(
-                                        amountStr
+                                        threshold
                                 );
 
                         List<Wallet> wallets =
                                 walletService.lowBalance(
-                                        threshold
+                                        thresholdPaise
                                 );
-
 
                         if (wallets.isEmpty()) {
 
                             System.out.println(
-                                    "No low-balance wallets found."
+                                    "No wallets below this threshold."
                             );
 
                         } else {
 
-                            System.out.println(
-                                    "\n===== LOW BALANCE WALLETS ====="
-                            );
-
-
                             for (Wallet wallet :
                                     wallets) {
-
-                                System.out.println(
-                                        "--------------------------------"
-                                );
 
                                 System.out.println(
                                         "Wallet ID: "
@@ -819,25 +742,21 @@ public class TagNexApplication {
                     }
                 }
 
-
-                case "0" ->{
-
+                case "0" -> {
                     return;
                 }
 
-
                 default ->
                         System.out.println(
-                                "Invalid choice. Try again."
+                                "Invalid choice."
                         );
             }
         }
     }
 
-
-    // ==========================================
-    // 3. TOLL PLAZA MENU
-    // ==========================================
+    // ==========================================================
+    // TOLL INFRASTRUCTURE
+    // ==========================================================
 
     private static void handlePlazaMenu(
             Scanner scanner,
@@ -846,17 +765,26 @@ public class TagNexApplication {
         while (true) {
 
             System.out.println();
+
             System.out.println(
                     "--- Toll Infrastructure Menu ---"
             );
-            System.out.println("1. Add Toll Plaza");
-            System.out.println("2. Add Lane to Plaza");
-            System.out.println("3. List Plazas & Lanes");
-            System.out.println("0. Back to Main Menu");
+
+            System.out.println(
+                    "1. Add Toll Plaza"
+            );
+
+            System.out.println(
+                    "2. List Plazas & Lanes"
+            );
+
+            System.out.println(
+                    "0. Back"
+            );
+
             System.out.print(
                     "Enter your choice: "
             );
-
 
             if (!scanner.hasNextLine()) {
                 return;
@@ -865,22 +793,17 @@ public class TagNexApplication {
             String choice =
                     scanner.nextLine().trim();
 
-
             switch (choice) {
 
                 case "1" -> {
 
-                    System.out.print(
-                            "Enter Plaza ID (e.g. P1): "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
                     String id =
-                            scanner.nextLine().trim();
+                            IdGenerator.nextPlazaId();
 
+                    System.out.println(
+                            "Generated Plaza ID: "
+                                    + id
+                    );
 
                     System.out.print(
                             "Enter Plaza Name: "
@@ -892,7 +815,6 @@ public class TagNexApplication {
 
                     String name =
                             scanner.nextLine().trim();
-
 
                     try {
 
@@ -909,6 +831,25 @@ public class TagNexApplication {
                                         + plaza.getName()
                         );
 
+                        System.out.println(
+                                "Automatically created lanes:"
+                        );
+
+                        System.out.println(
+                                plaza.getPlazaId()
+                                        + "-L1 -> CAR -> Rs. 80.00"
+                        );
+
+                        System.out.println(
+                                plaza.getPlazaId()
+                                        + "-L2 -> TRUCK -> Rs. 100.00"
+                        );
+
+                        System.out.println(
+                                plaza.getPlazaId()
+                                        + "-L3 -> BUS -> Rs. 100.00"
+                        );
+
                     } catch (Exception ex) {
 
                         System.out.println(
@@ -917,64 +858,11 @@ public class TagNexApplication {
                         );
                     }
                 }
-
 
                 case "2" -> {
 
-                    System.out.print(
-                            "Enter Plaza ID: "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String plazaId =
-                            scanner.nextLine().trim();
-
-
-                    System.out.print(
-                            "Enter Lane ID (e.g. L1): "
-                    );
-
-                    if (!scanner.hasNextLine()) {
-                        return;
-                    }
-
-                    String laneId =
-                            scanner.nextLine().trim();
-
-
-                    try {
-
-                        TollLane lane =
-                                plazaService.addLane(
-                                        laneId,
-                                        plazaId
-                                );
-
-                        System.out.println(
-                                "Lane added: "
-                                        + lane.getLaneId()
-                                        + " under Plaza "
-                                        + lane.getPlazaId()
-                        );
-
-                    } catch (Exception ex) {
-
-                        System.out.println(
-                                "Error: "
-                                        + ex.getMessage()
-                        );
-                    }
-                }
-
-
-                case "3" -> {
-
                     List<TollPlaza> plazas =
                             plazaService.list();
-
 
                     if (plazas.isEmpty()) {
 
@@ -985,57 +873,44 @@ public class TagNexApplication {
                     } else {
 
                         System.out.println(
-                                "Toll Plazas & Lanes:"
+                                "\n===== TOLL PLAZAS & LANES ====="
                         );
-
 
                         for (TollPlaza p :
                                 plazas) {
 
                             System.out.println(
-                                    "Plaza: "
+                                    "\nPlaza: "
                                             + p.getPlazaId()
                                             + " - "
                                             + p.getName()
                             );
 
-
-                            List<TollLane> lanes =
+                            for (TollLane lane :
                                     plazaService.lanesAt(
                                             p.getPlazaId()
-                                    );
-
-
-                            if (lanes.isEmpty()) {
+                                    )) {
 
                                 System.out.println(
-                                        "  (No lanes yet)"
+                                        "  "
+                                                + lane.getLaneId()
+                                                + " - "
+                                                + lane.getCategory()
+                                                + " - "
+                                                + lane.getPlazaId()
                                 );
-
-                            } else {
-
-                                for (TollLane l :
-                                        lanes) {
-
-                                    System.out.println(
-                                            "  -> Lane "
-                                                    + l.getLaneId()
-                                    );
-                                }
                             }
                         }
                     }
                 }
 
-
-                case "0" ->{
+                case "0" -> {
                     return;
                 }
 
-
                 default ->
                         System.out.println(
-                                "Invalid choice. Try again."
+                                "Invalid choice."
                         );
             }
         }

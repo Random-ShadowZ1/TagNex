@@ -16,79 +16,163 @@ public class ReportService {
 
     private final InMemoryStore store;
 
-    public ReportService(InMemoryStore store) {
+    public ReportService(
+            InMemoryStore store) {
+
         this.store = store;
     }
 
-    public Map<String, Long> collectionsByPlaza() {
+    public Map<String, Long>
+    collectionsByPlaza() {
 
-        Map<String, Long> result = new TreeMap<>();
+        Map<String, Long> result =
+                new TreeMap<>();
 
-        for (Transaction transaction : store.getTransactions()) {
+        for (Transaction transaction :
+                store.getTransactions()) {
 
-            if (transaction instanceof TollTransaction) {
+            if (!(transaction
+                    instanceof TollTransaction)) {
 
-                TollTransaction toll = (TollTransaction) transaction;
-
-                if ("SUCCESS".equals(toll.getStatus())) {
-
-                    String plazaId = toll.getPlazaId();
-
-                    long current = result.getOrDefault(plazaId, 0L);
-
-                    result.put(plazaId, current + toll.getAmount());
-                }
-            }
-        }
-
-        return result;
-    }
-
-    public List<Transaction> recentFirst(String walletId) {
-
-        List<Transaction> transactions = store.getTransactions();
-
-        List<Transaction> result = new ArrayList<>();
-
-        ListIterator<Transaction> iterator = transactions.listIterator(transactions.size());
-
-        while (iterator.hasPrevious()) {
-
-            Transaction transaction = iterator.previous();
-
-            if (transaction.getWalletId().equals(walletId)) {
-                result.add(transaction);
-            }
-        }
-
-        return result;
-    }
-
-    public List<TollTransaction> tollHistory(
-            String plazaId,
-            String tagId,
-            String state) {
-
-        List<TollTransaction> result = new ArrayList<>();
-
-        for (Transaction transaction : store.getTransactions()) {
-
-            if (!(transaction instanceof TollTransaction)) {
                 continue;
             }
 
-            TollTransaction toll = (TollTransaction) transaction;
+            TollTransaction toll =
+                    (TollTransaction)
+                            transaction;
 
-            boolean plazaMatches = plazaId == null || plazaId.isEmpty()
-                    || toll.getPlazaId().equals(plazaId);
+            /*
+             * Only actual successful
+             * toll payments contribute
+             * to collection.
+             */
+            if ("SUCCESS".equals(
+                    toll.getStatus()
+            )) {
 
-            boolean tagMatches = tagId == null || tagId.isEmpty()
-                    || toll.getTagId().equals(tagId);
+                String plazaId =
+                        toll.getPlazaId();
 
-            boolean stateMatches = state == null || state.isEmpty()
-                    || toll.getStatus().equals(state);
+                result.put(
+                        plazaId,
+                        result.getOrDefault(
+                                plazaId,
+                                0L
+                        )
+                                + toll.getAmount()
+                );
+            }
+        }
 
-            if (plazaMatches && tagMatches && stateMatches) {
+        return result;
+    }
+
+    public List<Transaction>
+    recentFirst(
+            String walletId) {
+
+        List<Transaction>
+                transactions =
+                        store.getTransactions();
+
+        List<Transaction> result =
+                new ArrayList<>();
+
+        ListIterator<Transaction>
+                iterator =
+                transactions.listIterator(
+                        transactions.size()
+                );
+
+        while (iterator.hasPrevious()) {
+
+            Transaction transaction =
+                    iterator.previous();
+
+            if (transaction
+                    .getWalletId()
+                    .equalsIgnoreCase(
+                            walletId
+                    )) {
+
+                result.add(
+                        transaction
+                );
+            }
+        }
+
+        return result;
+    }
+
+    /**
+     * Filter toll history.
+     *
+     * Blank values mean all.
+     *
+     * Filters:
+     *  - Plaza ID
+     *  - Vehicle category
+     *  - Status
+     */
+    public List<TollTransaction>
+    tollHistory(
+            String plazaId,
+            String category,
+            String status) {
+
+        List<TollTransaction>
+                result =
+                new ArrayList<>();
+
+        String normalizedPlaza =
+                normalize(plazaId);
+
+        String normalizedCategory =
+                normalize(category);
+
+        String normalizedStatus =
+                normalize(status);
+
+        for (Transaction transaction :
+                store.getTransactions()) {
+
+            if (!(transaction
+                    instanceof TollTransaction)) {
+
+                continue;
+            }
+
+            TollTransaction toll =
+                    (TollTransaction)
+                            transaction;
+
+            boolean plazaMatches =
+                    normalizedPlaza.isEmpty()
+                            || toll.getPlazaId()
+                            .equalsIgnoreCase(
+                                    normalizedPlaza
+                            );
+
+            boolean statusMatches =
+                    normalizedStatus.isEmpty()
+                            || toll.getStatus()
+                            .equalsIgnoreCase(
+                                    normalizedStatus
+                            );
+
+            boolean categoryMatches =
+                    normalizedCategory.isEmpty()
+                            || getVehicleCategory(
+                                    toll
+                            )
+                            .equalsIgnoreCase(
+                                    normalizedCategory
+                            );
+
+            if (plazaMatches
+                    && categoryMatches
+                    && statusMatches) {
+
                 result.add(toll);
             }
         }
@@ -96,75 +180,156 @@ public class ReportService {
         return result;
     }
 
-    public Map<String, Long> collectionsByCategory() {
+    public Map<String, Long>
+    collectionsByCategory() {
 
-        Map<String, Long> result = new TreeMap<>();
+        Map<String, Long> result =
+                new TreeMap<>();
 
-        for (Transaction transaction : store.getTransactions()) {
+        for (Transaction transaction :
+                store.getTransactions()) {
 
-            if (!(transaction instanceof TollTransaction)) {
+            if (!(transaction
+                    instanceof TollTransaction)) {
+
                 continue;
             }
 
-            TollTransaction toll = (TollTransaction) transaction;
+            TollTransaction toll =
+                    (TollTransaction)
+                            transaction;
 
-            if (!"SUCCESS".equals(toll.getStatus())) {
+            if (!"SUCCESS".equals(
+                    toll.getStatus()
+            )) {
+
                 continue;
             }
 
-            Tag tag = store.getTag(toll.getTagId());
+            String category =
+                    getVehicleCategory(
+                            toll
+                    );
 
-            if (tag == null) {
+            if (category.isEmpty()) {
                 continue;
             }
 
-            Vehicle vehicle = store.getVehicle(tag.getRegistrationNumber());
-
-            if (vehicle == null) {
-                continue;
-            }
-
-            String category = vehicle.getCategory();
-
-            long current = result.getOrDefault(category, 0L);
-
-            result.put(category, current + toll.getAmount());
+            result.put(
+                    category,
+                    result.getOrDefault(
+                            category,
+                            0L
+                    )
+                            + toll.getAmount()
+            );
         }
 
         return result;
     }
 
-    public Map<String, Long> summary() {
+    /**
+     * System summary counts only
+     * TollTransaction objects.
+     *
+     * Recharge transactions are
+     * wallet operations and are not
+     * toll transactions.
+     */
+    public Map<String, Long>
+    summary() {
 
-        Map<String, Long> result = new TreeMap<>();
+        Map<String, Long> result =
+                new TreeMap<>();
 
-        long totalTransactions = 0;
+        long totalTollTransactions = 0;
         long successfulTolls = 0;
         long failedTolls = 0;
         long tollCollection = 0;
 
-        for (Transaction transaction : store.getTransactions()) {
+        for (Transaction transaction :
+                store.getTransactions()) {
 
-            totalTransactions++;
+            if (!(transaction
+                    instanceof TollTransaction)) {
 
-            if (transaction instanceof TollTransaction) {
+                continue;
+            }
 
-                TollTransaction toll = (TollTransaction) transaction;
+            TollTransaction toll =
+                    (TollTransaction)
+                            transaction;
 
-                if ("SUCCESS".equals(toll.getStatus())) {
-                    successfulTolls++;
-                    tollCollection += toll.getAmount();
-                } else if ("FAILED".equals(toll.getStatus())) {
-                    failedTolls++;
-                }
+            totalTollTransactions++;
+
+            if ("SUCCESS".equals(
+                    toll.getStatus()
+            )) {
+
+                successfulTolls++;
+
+                tollCollection +=
+                        toll.getAmount();
+
+            } else if (
+                    "FAILED".equals(
+                            toll.getStatus()
+                    )) {
+
+                failedTolls++;
             }
         }
 
-        result.put("Total_Transactions", totalTransactions);
-        result.put("Successful_Tolls", successfulTolls);
-        result.put("Failed_Tolls", failedTolls);
-        result.put("Toll_Collection", tollCollection);
+        result.put(
+                "Total_Transactions",
+                totalTollTransactions
+        );
+
+        result.put(
+                "Successful_Tolls",
+                successfulTolls
+        );
+
+        result.put(
+                "Failed_Tolls",
+                failedTolls
+        );
+
+        result.put(
+                "Toll_Collection",
+                tollCollection
+        );
 
         return result;
+    }
+
+    private String getVehicleCategory(
+            TollTransaction toll) {
+
+        Tag tag =
+                store.getTag(
+                        toll.getTagId()
+                );
+
+        if (tag == null) {
+            return "";
+        }
+
+        Vehicle vehicle =
+                store.getVehicle(
+                        tag.getRegistrationNumber()
+                );
+
+        return vehicle == null
+                ? ""
+                : vehicle.getCategory();
+    }
+
+    private String normalize(
+            String value) {
+
+        return value == null
+                ? ""
+                : value.trim();
     }
 }

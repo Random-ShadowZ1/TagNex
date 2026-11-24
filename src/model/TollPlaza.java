@@ -18,8 +18,8 @@ public class TollPlaza {
         return name;
     }
 
-    @Override
-    public String toString() {
+    @Override 
+    public String toString() {  
         return plazaId + " - " + name;
     }
 }

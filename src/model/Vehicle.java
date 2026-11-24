@@ -1,5 +1,9 @@
 package model;
 
+/*What does abstract mean?
+It means:
+Vehicle is a general concept. We don't want to directly create a generic Vehicle. We create a Car, Bus, or Truck.*/
+
 public abstract class Vehicle {
 
     private final String registrationNumber;

@@ -10,8 +10,8 @@ public class Owner {
         this.name = name;
     }
 
-    public String getOwnerId() {
-        return ownerId;
+    public String getOwnerId() { //lets other classes read the ID.
+        return ownerId;  
     }
 
     public String getName() {

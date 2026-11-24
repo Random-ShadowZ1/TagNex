@@ -1,12 +1,14 @@
 package UI;
 
 import model.Money;
+import model.Tag;
 import model.TollTransaction;
 import model.Transaction;
-
+import model.Vehicle;
 import service.ReportService;
+import service.TagService;
+import service.VehicleService;
 import service.WalletService;
-
 import util.InputReader;
 
 import java.util.List;
@@ -17,15 +19,21 @@ public class ReportMenu {
     private final InputReader input;
     private final ReportService reports;
     private final WalletService wallets;
+    private final TagService tags;
+    private final VehicleService vehicles;
 
     public ReportMenu(
             InputReader input,
             ReportService reports,
-            WalletService wallets) {
+            WalletService wallets,
+            TagService tags,
+            VehicleService vehicles) {
 
         this.input = input;
         this.reports = reports;
         this.wallets = wallets;
+        this.tags = tags;
+        this.vehicles = vehicles;
     }
 
     public void run() {
@@ -38,26 +46,34 @@ public class ReportMenu {
             System.out.println("2. Plaza collections");
             System.out.println("3. Category collections");
             System.out.println("4. Wallet history");
-            System.out.println("5. Filter toll history");
+            System.out.println("5. Toll history");
             System.out.println("6. Low-balance wallets");
             System.out.println("0. Back");
 
             int choice =
-                    input.readInt("Enter your choice: ");
+                    input.readInt(
+                            "Enter your choice: "
+                    );
 
             switch (choice) {
 
-                case 1 -> showSummary();
+                case 1 ->
+                        showSummary();
 
-                case 2 -> showPlazaCollections();
+                case 2 ->
+                        showPlazaCollections();
 
-                case 3 -> showCategoryCollections();
+                case 3 ->
+                        showCategoryCollections();
 
-                case 4 -> showWalletHistory();
+                case 4 ->
+                        showWalletHistory();
 
-                case 5 -> showTollHistory();
+                case 5 ->
+                        showTollHistory();
 
-                case 6 -> showLowBalanceWallets();
+                case 6 ->
+                        showLowBalanceWallets();
 
                 case 0 -> {
                     return;
@@ -71,11 +87,6 @@ public class ReportMenu {
         }
     }
 
-
-    // ==========================================
-    // 1. SYSTEM SUMMARY
-    // ==========================================
-
     private void showSummary() {
 
         Map<String, Long> summary =
@@ -86,7 +97,7 @@ public class ReportMenu {
         );
 
         System.out.println(
-                "Total transactions: "
+                "Total toll transactions: "
                         + summary.getOrDefault(
                                 "Total_Transactions",
                                 0L
@@ -120,11 +131,6 @@ public class ReportMenu {
         );
     }
 
-
-    // ==========================================
-    // 2. COLLECTIONS BY PLAZA
-    // ==========================================
-
     private void showPlazaCollections() {
 
         Map<String, Long> collections =
@@ -143,8 +149,8 @@ public class ReportMenu {
             return;
         }
 
-        for (Map.Entry<String, Long> entry
-                : collections.entrySet()) {
+        for (Map.Entry<String, Long> entry :
+                collections.entrySet()) {
 
             System.out.println(
                     entry.getKey()
@@ -155,11 +161,6 @@ public class ReportMenu {
             );
         }
     }
-
-
-    // ==========================================
-    // 3. COLLECTIONS BY CATEGORY
-    // ==========================================
 
     private void showCategoryCollections() {
 
@@ -179,8 +180,8 @@ public class ReportMenu {
             return;
         }
 
-        for (Map.Entry<String, Long> entry
-                : collections.entrySet()) {
+        for (Map.Entry<String, Long> entry :
+                collections.entrySet()) {
 
             System.out.println(
                     entry.getKey()
@@ -192,25 +193,22 @@ public class ReportMenu {
         }
     }
 
-
-    // ==========================================
-    // 4. WALLET HISTORY
-    // ==========================================
-
     private void showWalletHistory() {
 
         String walletId =
                 input.readRequiredLine(
                         "Enter Wallet ID: "
-                );
+                )
+                .trim();
 
         try {
 
-            // Check that the wallet exists.
             wallets.find(walletId);
 
             List<Transaction> history =
-                    reports.recentFirst(walletId);
+                    reports.recentFirst(
+                            walletId
+                    );
 
             System.out.println(
                     "\n===== WALLET HISTORY ====="
@@ -225,57 +223,99 @@ public class ReportMenu {
                 return;
             }
 
-            for (Transaction transaction
-                    : history) {
+            for (Transaction transaction :
+                    history) {
 
-                printTransaction(transaction);
+                printTransaction(
+                        transaction
+                );
             }
 
         } catch (Exception ex) {
 
             System.out.println(
-                    "Error: " + ex.getMessage()
+                    "Error: "
+                            + ex.getMessage()
             );
         }
     }
 
-
-    // ==========================================
-    // 5. FILTER TOLL HISTORY
-    // ==========================================
-
+    /**
+     * Working toll-history filter.
+     *
+     * Leave any field blank to include all values.
+     */
     private void showTollHistory() {
 
+        System.out.println(
+                "\n===== TOLL HISTORY FILTER ====="
+        );
+
+        System.out.println(
+                "Leave a field blank for all."
+        );
+
         System.out.print(
-                "Plaza ID (blank for all): "
+                "Plaza ID: "
         );
 
         String plazaId =
-                input.readLine();
+                input.readLine()
+                        .trim()
+                        .toUpperCase();
 
         System.out.print(
-                "Tag ID (blank for all): "
+                "Vehicle category (CAR/TRUCK/BUS): "
         );
 
-        String tagId =
-                input.readLine();
+        String category =
+                input.readLine()
+                        .trim()
+                        .toUpperCase();
 
         System.out.print(
-                "Status (SUCCESS/FAILED, blank for all): "
+                "Status (SUCCESS/FAILED): "
         );
 
         String status =
-                input.readLine().toUpperCase();
+                input.readLine()
+                        .trim()
+                        .toUpperCase();
+
+        if (!category.isEmpty()
+                && !category.equals("CAR")
+                && !category.equals("TRUCK")
+                && !category.equals("BUS")) {
+
+            System.out.println(
+                    "Invalid category. "
+                            + "Use CAR, TRUCK, BUS or blank."
+            );
+
+            return;
+        }
+
+        if (!status.isEmpty()
+                && !status.equals("SUCCESS")
+                && !status.equals("FAILED")) {
+
+            System.out.println(
+                    "Invalid status. "
+                            + "Use SUCCESS, FAILED or blank."
+            );
+
+            return;
+        }
 
         List<TollTransaction> history =
                 reports.tollHistory(
                         plazaId,
-                        tagId,
+                        category,
                         status
                 );
 
         System.out.println(
-                "\n===== FILTERED TOLL HISTORY ====="
+                "\n===== TOLL HISTORY ====="
         );
 
         if (history.isEmpty()) {
@@ -287,73 +327,14 @@ public class ReportMenu {
             return;
         }
 
-        for (TollTransaction toll
-                : history) {
+        for (TollTransaction toll :
+                history) {
 
-            System.out.println(
-                    "----------------------------------"
-            );
-
-            System.out.println(
-                    "Transaction ID: "
-                            + toll.getTransactionId()
-            );
-
-            System.out.println(
-                    "Passage ID: "
-                            + toll.getPassageId()
-            );
-
-            System.out.println(
-                    "Tag ID: "
-                            + toll.getTagId()
-            );
-
-            System.out.println(
-                    "Plaza ID: "
-                            + toll.getPlazaId()
-            );
-
-            System.out.println(
-                    "Lane ID: "
-                            + toll.getLaneId()
-            );
-
-            System.out.println(
-                    "Amount: "
-                            + Money.format(
-                                    toll.getAmount()
-                            )
-            );
-
-            System.out.println(
-                    "Balance After: "
-                            + Money.format(
-                                    toll.getBalanceAfter()
-                            )
-            );
-
-            System.out.println(
-                    "Status: "
-                            + toll.getStatus()
-            );
-
-            System.out.println(
-                    "Message: "
-                            + toll.getMessage()
-            );
-
-            System.out.println(
-                    "Date/Time: "
-                            + toll.getTimestamp()
+            printTollTransaction(
+                    toll
             );
         }
     }
-
-
-    // ==========================================
-    // 6. LOW-BALANCE WALLETS
-    // ==========================================
 
     private void showLowBalanceWallets() {
 
@@ -365,7 +346,9 @@ public class ReportMenu {
         try {
 
             long thresholdPaise =
-                    Money.parse(threshold);
+                    Money.parse(
+                            threshold
+                    );
 
             List<model.Wallet> lowBalance =
                     wallets.lowBalance(
@@ -385,8 +368,8 @@ public class ReportMenu {
                 return;
             }
 
-            for (model.Wallet wallet
-                    : lowBalance) {
+            for (model.Wallet wallet :
+                    lowBalance) {
 
                 System.out.println(
                         "----------------------------------"
@@ -413,15 +396,11 @@ public class ReportMenu {
         } catch (Exception ex) {
 
             System.out.println(
-                    "Error: " + ex.getMessage()
+                    "Error: "
+                            + ex.getMessage()
             );
         }
     }
-
-
-    // ==========================================
-    // PRINT NORMAL TRANSACTION
-    // ==========================================
 
     private void printTransaction(
             Transaction transaction) {
@@ -454,9 +433,176 @@ public class ReportMenu {
                         + transaction.getStatus()
         );
 
+        if (transaction instanceof TollTransaction) {
+
+            TollTransaction toll =
+                    (TollTransaction)
+                            transaction;
+
+            Tag tag =
+                    tags.find(
+                            toll.getTagId()
+                    );
+
+            if (tag != null) {
+
+                Vehicle vehicle =
+                        vehicles.findVehicleByRegistration(
+                                tag.getRegistrationNumber()
+                        );
+
+                if (vehicle != null) {
+
+                    System.out.println(
+                            "Vehicle Registration: "
+                                    + vehicle
+                                            .getRegistrationNumber()
+                    );
+
+                    System.out.println(
+                            "Vehicle Category: "
+                                    + vehicle
+                                            .getCategory()
+                    );
+                }
+            }
+
+            System.out.println(
+                    "Passage ID: "
+                            + toll.getPassageId()
+            );
+
+            System.out.println(
+                    "Plaza ID: "
+                            + toll.getPlazaId()
+            );
+
+            System.out.println(
+                    "Lane ID: "
+                            + toll.getLaneId()
+            );
+
+            System.out.println(
+                    "Amount Deducted: "
+                            + Money.format(
+                                    toll.getAmount()
+                            )
+            );
+
+            System.out.println(
+                    "Balance Left: "
+                            + Money.format(
+                                    toll.getBalanceAfter()
+                            )
+            );
+
+            System.out.println(
+                    "Message: "
+                            + toll.getMessage()
+            );
+
+        } else {
+
+            System.out.println(
+                    "Transaction Type: WALLET RECHARGE"
+            );
+        }
+
         System.out.println(
                 "Date/Time: "
                         + transaction.getTimestamp()
+        );
+    }
+
+    private void printTollTransaction(
+            TollTransaction toll) {
+
+        Tag tag =
+                tags.find(
+                        toll.getTagId()
+                );
+
+        Vehicle vehicle = null;
+
+        if (tag != null) {
+
+            vehicle =
+                    vehicles.findVehicleByRegistration(
+                            tag.getRegistrationNumber()
+                    );
+        }
+
+        System.out.println(
+                "----------------------------------"
+        );
+
+        System.out.println(
+                "Transaction ID: "
+                        + toll.getTransactionId()
+        );
+
+        System.out.println(
+                "Passage ID: "
+                        + toll.getPassageId()
+        );
+
+        if (vehicle != null) {
+
+            System.out.println(
+                    "Vehicle Registration: "
+                            + vehicle
+                                    .getRegistrationNumber()
+            );
+
+            System.out.println(
+                    "Vehicle Category: "
+                            + vehicle
+                                    .getCategory()
+            );
+        }
+
+        System.out.println(
+                "Tag ID: "
+                        + toll.getTagId()
+        );
+
+        System.out.println(
+                "Plaza ID: "
+                        + toll.getPlazaId()
+        );
+
+        System.out.println(
+                "Lane ID: "
+                        + toll.getLaneId()
+        );
+
+        System.out.println(
+                "Amount Deducted: "
+                        + Money.format(
+                                toll.getAmount()
+                        )
+        );
+
+        System.out.println(
+                "Balance After: "
+                        + Money.format(
+                                toll.getBalanceAfter()
+                        )
+        );
+
+        System.out.println(
+                "Status: "
+                        + toll.getStatus()
+        );
+
+        System.out.println(
+                "Message: "
+                        + toll.getMessage()
+        );
+
+        System.out.println(
+                "Date/Time: "
+                        + toll.getTimestamp()
         );
     }
 }
