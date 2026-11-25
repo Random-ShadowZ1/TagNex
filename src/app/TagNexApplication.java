@@ -6,8 +6,6 @@ import java.util.Scanner;
 import model.Money;
 import model.Tag;
 import model.TagStatus;
-import model.TollLane;
-import model.TollPlaza;
 import model.Vehicle;
 import model.Transaction;
 import model.Wallet;
@@ -24,13 +22,13 @@ import service.WalletService;
 
 import storage.InMemoryStore;
 
+import UI.PlazaMenu;
 import UI.RegistrationMenu;
 import UI.ReportMenu;
 import UI.TollMenu;
 
 import util.DemoData;
 import util.InputReader;
-import util.IdGenerator;
 
 public class TagNexApplication {
 
@@ -56,6 +54,8 @@ public class TagNexApplication {
                 input, paymentProcessor, plazaService, tollRateService, tagService, vehicleService);
 
         RegistrationMenu registrationMenu = new RegistrationMenu(scanner, ownerService, vehicleService);
+
+        PlazaMenu plazaMenu = new PlazaMenu(scanner, plazaService);
 
         ReportMenu reportMenu = new ReportMenu(input, reportService, walletService, tagService, vehicleService);
 
@@ -85,7 +85,7 @@ public class TagNexApplication {
                 switch (choice) {
                     case "1" -> registrationMenu.run();
                     case "2" -> handleWalletTagMenu(scanner, walletService, tagService, vehicleService);
-                    case "3" -> handlePlazaMenu(scanner, plazaService);
+                    case "3" -> plazaMenu.run();
                     case "4" -> {
                         try {
                             tollMenu.run();
@@ -112,7 +112,7 @@ public class TagNexApplication {
     // ==========================================================
 
     private static void handleWalletTagMenu(Scanner scanner, WalletService walletService,
-                                            TagService tagService, VehicleService vehicleService) {
+            TagService tagService, VehicleService vehicleService) {
         while (true) {
             System.out.println();
             System.out.println("--- Wallets & FASTags Menu ---");
@@ -137,7 +137,8 @@ public class TagNexApplication {
             switch (choice) {
                 case "1" -> {
                     System.out.print("Enter owner ID: ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String ownerId = scanner.nextLine().trim();
 
                     try {
@@ -150,11 +151,13 @@ public class TagNexApplication {
 
                 case "2" -> {
                     System.out.print("Enter Wallet ID: ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String walletId = scanner.nextLine().trim();
 
                     System.out.print("Enter recharge amount in Rs (e.g. 500 or 150.50): ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String amountStr = scanner.nextLine().trim();
 
                     try {
@@ -186,11 +189,13 @@ public class TagNexApplication {
 
                 case "4" -> {
                     System.out.print("Enter vehicle registration number: ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String registration = scanner.nextLine().trim();
 
                     System.out.print("Enter Wallet ID: ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String walletId = scanner.nextLine().trim();
 
                     try {
@@ -220,11 +225,13 @@ public class TagNexApplication {
 
                 case "6" -> {
                     System.out.print("Enter Tag ID: ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String tagId = scanner.nextLine().trim();
 
                     System.out.print("Enter status (ACTIVE/BLOCKED): ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String status = scanner.nextLine().trim().toUpperCase();
 
                     try {
@@ -238,7 +245,8 @@ public class TagNexApplication {
 
                 case "7" -> {
                     System.out.print("Enter Wallet ID: ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String walletId = scanner.nextLine().trim();
 
                     try {
@@ -253,7 +261,8 @@ public class TagNexApplication {
 
                 case "8" -> {
                     System.out.print("Enter Owner ID: ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String ownerId = scanner.nextLine().trim();
 
                     try {
@@ -273,7 +282,8 @@ public class TagNexApplication {
 
                 case "9" -> {
                     System.out.print("Enter balance threshold in Rs: ");
-                    if (!scanner.hasNextLine()) return;
+                    if (!scanner.hasNextLine())
+                        return;
                     String threshold = scanner.nextLine().trim();
 
                     try {
@@ -293,68 +303,9 @@ public class TagNexApplication {
                     }
                 }
 
-                case "0" -> { return; }
-                default -> System.out.println("Invalid choice.");
-            }
-        }
-    }
-
-    // ==========================================================
-    // TOLL INFRASTRUCTURE
-    // ==========================================================
-
-    private static void handlePlazaMenu(Scanner scanner, PlazaService plazaService) {
-        while (true) {
-            System.out.println();
-            System.out.println("--- Toll Infrastructure Menu ---");
-            System.out.println("1. Add Toll Plaza");
-            System.out.println("2. List Plazas & Lanes");
-            System.out.println("0. Back");
-            System.out.print("Enter your choice: ");
-
-            if (!scanner.hasNextLine()) {
-                return;
-            }
-
-            String choice = scanner.nextLine().trim();
-
-            switch (choice) {
-                case "1" -> {
-                    String id = IdGenerator.nextPlazaId();
-                    System.out.println("Generated Plaza ID: " + id);
-                    System.out.print("Enter Plaza Name: ");
-                    if (!scanner.hasNextLine()) return;
-                    String name = scanner.nextLine().trim();
-
-                    try {
-                        TollPlaza plaza = plazaService.add(id, name);
-                        System.out.println("Plaza added: " + plaza.getPlazaId() + " - " + plaza.getName());
-                        System.out.println("Automatically created lanes:");
-                        System.out.println(plaza.getPlazaId() + "-L1 -> CAR -> Rs. 80.00");
-                        System.out.println(plaza.getPlazaId() + "-L2 -> TRUCK -> Rs. 100.00");
-                        System.out.println(plaza.getPlazaId() + "-L3 -> BUS -> Rs. 100.00");
-                    } catch (Exception ex) {
-                        System.out.println("Error: " + ex.getMessage());
-                    }
+                case "0" -> {
+                    return;
                 }
-
-                case "2" -> {
-                    List<TollPlaza> plazas = plazaService.list();
-                    if (plazas.isEmpty()) {
-                        System.out.println("No Toll Plazas added yet.");
-                    } else {
-                        System.out.println("\n===== TOLL PLAZAS & LANES =====");
-                        for (TollPlaza p : plazas) {
-                            System.out.println("\nPlaza: " + p.getPlazaId() + " - " + p.getName());
-                            for (TollLane lane : plazaService.lanesAt(p.getPlazaId())) {
-                                System.out.println("  " + lane.getLaneId() + " - "
-                                        + lane.getCategory() + " - " + lane.getPlazaId());
-                            }
-                        }
-                    }
-                }
-
-                case "0" -> { return; }
                 default -> System.out.println("Invalid choice.");
             }
         }
