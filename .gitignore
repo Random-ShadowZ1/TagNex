@@ -10,3 +10,6 @@ bin/
 
 # Temporary build lists
 sources.txt
+
+# Local MySQL credentials
+/db.properties
