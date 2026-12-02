@@ -1,5 +1,29 @@
 # TagNex — Electronic Toll Collection System
 
+## Phase 2 | MySQL and JDBC
+
+Use JDK 17+ and MySQL 8.0.16+. The Connector/J driver is in `lib/`. Run commands from the project root. Each teammate uses a local database.
+
+1. Run [database/schema.sql](database/schema.sql) in MySQL Workbench. It creates `tagnex` and nine tables. Existing rows are preserved.
+2. In PowerShell run `Copy-Item db.example.properties db.properties` once. Set your URL, username and password in the ignored local copy. Keep credentials out of Git.
+3. Check the connection and run the owner test.
+
+```powershell
+javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src tests/ConnectionTest.java tests/OwnerDAOTest.java
+java -cp "bin;lib/*" ConnectionTest
+java -cp "bin;lib/*" OwnerDAOTest
+```
+
+Expect `Connected to tagnex` and `OwnerDAO passed.` The [owner DAO](src/dao/OwnerDAO.java) saves names, finds owners by ID and lists them. The test rolls back its insert. MySQL can still skip a generated ID.
+
+Use `.\run.cmd` to compile and start the Windows terminal app.
+
+---
+
+## Phase 1 reference
+
+The original design, diagrams and commands below describe the in-memory version.
+
 TagNex is a Java-based **Electronic Toll Collection (ETC) simulation system** designed to model the core workflow of a FASTag-enabled toll network.
 
 The system demonstrates:
