@@ -18,6 +18,10 @@ Expect `Connected to tagnex` and `OwnerDAO passed.` The [owner DAO](src/dao/Owne
 
 Use `.\run.cmd` to compile and start the Windows terminal app.
 
+### Team setup
+
+See the [JDBC guide](docs/JDBC.md) for DAO examples, generated IDs, transaction rules and module ownership. Use `bin:lib/*` for the runtime classpath on macOS and Linux. If the driver is missing, check that the Connector/J JAR is in `lib/` and that the launch command includes it.
+
 ---
 
 ## Phase 1 reference
