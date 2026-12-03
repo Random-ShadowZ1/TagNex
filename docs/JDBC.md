@@ -1,6 +1,6 @@
 # JDBC guide for TagNex
 
-Follow [the setup steps](../README.md#phase-2--mysql-and-jdbc) on each laptop. Run [schema.sql](../database/schema.sql) in Workbench before the connection test. Rerunning the script keeps data but cannot migrate an old table definition. For Java properties, escape a literal backslash as `\\`. Use a local database account with access to TagNex.
+Follow [the setup steps](../README.md#quick-start) on each laptop. Run [schema.sql](../database/schema.sql) in Workbench before the connection test. Rerunning the script keeps data but cannot migrate an old table definition. For Java properties, escape a literal backslash as `\\`. Use a local database account with access to TagNex.
 
 ## One operation per connection
 
