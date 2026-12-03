@@ -24,8 +24,8 @@ public class TagNexApplication {
     public static void main(String[] args) {
         InMemoryStore store = new InMemoryStore();
 
-        OwnerService ownerService = new OwnerService(store);
-        VehicleService vehicleService = new VehicleService(store, ownerService);
+        OwnerService ownerService = new OwnerService();
+        VehicleService vehicleService = new VehicleService();
         WalletService walletService = new WalletService(store);
         TagService tagService = new TagService(store, vehicleService, walletService);
         PlazaService plazaService = new PlazaService(store);
@@ -34,7 +34,7 @@ public class TagNexApplication {
         PaymentProcessor paymentProcessor = new TollPaymentService(
                 store, tagService, vehicleService, walletService, plazaService, tollRateService);
 
-        ReportService reportService = new ReportService(store);
+        ReportService reportService = new ReportService(store, vehicleService);
 
         Scanner scanner = new Scanner(System.in);
         InputReader input = new InputReader(scanner);

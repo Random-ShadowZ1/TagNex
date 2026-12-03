@@ -16,7 +16,10 @@ public class ReportService {
 
     private final InMemoryStore store;
 
-    public ReportService(InMemoryStore store) {
+    private final VehicleService vehicles;
+
+    public ReportService(InMemoryStore store, VehicleService vehicles) {
+        this.vehicles = vehicles;
         this.store = store;
     }
 
@@ -154,7 +157,7 @@ public class ReportService {
         if (tag == null) {
             return "";
         }
-        Vehicle vehicle = store.getVehicle(tag.getRegistrationNumber());
+        Vehicle vehicle = vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
         return vehicle == null ? "" : vehicle.getCategory();
     }
 

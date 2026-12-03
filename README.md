@@ -12,7 +12,7 @@
 
 TagNex simulates a FASTag toll crossing. Register an owner and a vehicle, fund a wallet, issue a tag and collect a toll at a plaza. Operators handle the crossing and admins review collections.
 
-> **Current build** · The owner and vehicle DAOs are ready for testing. The terminal still uses the Phase 1 services.
+> **Current build** · Owners and vehicles persist in MySQL. Wallets, tags, plazas, rates and transaction history still use memory and reset on exit.
 
 ## Quick start
 
@@ -28,6 +28,10 @@ On macOS or Linux, compile and run with the following commands.
 javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src src/app/TagNexApplication.java
 java -cp "bin:lib/*" app.TagNexApplication
 ```
+
+### Try registration
+
+Open **1 → 1** to register an owner. Copy the generated ID, then use **1 → 2** with a registration such as `PB65AB1234` and category `CAR`, `BUS` or `TRUCK`. Restart and use **1 → 5** to find the owner.
 
 ## Menu map
 

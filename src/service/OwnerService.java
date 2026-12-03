@@ -1,65 +1,39 @@
 package service;
 
+import dao.OwnerDAO;
+import database.DBConnection;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.util.List;
-
 import model.Owner;
-import storage.InMemoryStore;
-import util.IdGenerator;
 
 public class OwnerService {
+    private final OwnerDAO owners = new OwnerDAO();
 
-    private final InMemoryStore store;
-
-    public OwnerService(InMemoryStore store) {
-        this.store = store;
-    }
-
-    // Default constructor for backwards compatibility
-    public OwnerService() {
-        this(new InMemoryStore());
-    }
-
-    public Owner registerOwner(String ownerName) {
-        String ownerId = IdGenerator.nextOwnerId();
-        Owner newOwner = new Owner(ownerId, ownerName);
-
-        store.addOwner(newOwner);
-        return newOwner;
+    public Owner registerOwner(String name) {
+        if (name == null || name.isBlank() || name.trim().length() > 100) {
+            throw new IllegalArgumentException("Enter a name with 1 to 100 characters.");
+        }
+        try (Connection connection = DBConnection.getConnection()) {
+            return owners.save(connection, name.trim());
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not register owner. Check MySQL and db.properties.", e);
+        }
     }
 
     public Owner findOwnerById(String ownerId) {
-        if (ownerId == null) {
-            return null;
+        try (Connection connection = DBConnection.getConnection()) {
+            return owners.findById(connection, ownerId);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not look up the owner. Check MySQL.", e);
         }
-
-        Owner owner = store.getOwner(ownerId.trim());
-        if (owner != null) {
-            return owner;
-        }
-
-        for (Owner o : store.getOwners()) {
-            if (o.getOwnerId().equalsIgnoreCase(ownerId.trim())) {
-                return o;
-            }
-        }
-
-        return null;
     }
 
     public List<Owner> getOwners() {
-        return store.getOwners();
-    }
-
-    public void displayOwners() {
-        List<Owner> owners = store.getOwners();
-        if (owners.isEmpty()) {
-            System.out.println("No owners registered yet.");
-            return;
-        }
-
-        System.out.println("Registered owners:");
-        for (Owner owner : owners) {
-            System.out.println(owner);
+        try (Connection connection = DBConnection.getConnection()) {
+            return owners.findAll(connection);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not list owners. Check MySQL.", e);
         }
     }
 }
