@@ -3,6 +3,7 @@ package UI;
 import java.util.List;
 import java.util.Scanner;
 import model.Owner;
+import model.Role;
 import model.Vehicle;
 import service.OwnerService;
 import service.VehicleService;
@@ -18,13 +19,15 @@ public class RegistrationMenu {
         this.vehicles = vehicles;
     }
 
-    public void run() {
+    public void run(Role role) {
         while (true) {
             System.out.println("\n--- Owners & Vehicles ---");
             System.out.println("1. Register owner");
             System.out.println("2. Register vehicle");
-            System.out.println("3. View all owners");
-            System.out.println("4. View all vehicles");
+            if (role == Role.ADMIN) {
+                System.out.println("3. View all owners");
+                System.out.println("4. View all vehicles");
+            }
             System.out.println("5. Find owner by ID");
             System.out.println("0. Back");
             String choice = read("Enter your choice: ");
@@ -32,6 +35,10 @@ public class RegistrationMenu {
                 return;
             }
 
+            if (!role.canUseRegistration(choice)) {
+                System.out.println("Access denied or invalid choice.");
+                continue;
+            }
             try {
                 switch (choice) {
                     case "1" -> {

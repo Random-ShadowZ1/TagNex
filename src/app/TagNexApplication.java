@@ -46,7 +46,7 @@ public class TagNexApplication {
         InputReader input = new InputReader(scanner);
         LoginMenu login = new LoginMenu(scanner, new AuthService());
         RegistrationMenu registration = new RegistrationMenu(scanner, owners, vehicles);
-        WalletTagMenu walletMenu = new WalletTagMenu(scanner, wallets, tags, vehicles);
+        WalletTagMenu walletMenu = new WalletTagMenu(scanner, owners, wallets, tags);
         PlazaMenu plazaMenu = new PlazaMenu(scanner, plazas);
         TollMenu tollMenu = new TollMenu(input, payments, plazas, rates, tags, vehicles);
         ReportMenu reportMenu = new ReportMenu(input, reports, wallets, tags, vehicles);
@@ -59,9 +59,12 @@ public class TagNexApplication {
                 System.out.println("\n=== TagNex | " + role + " ===");
                 System.out.println("1. Owners & Vehicles");
                 System.out.println("2. Wallets & FASTags");
-                System.out.println("3. Toll Infrastructure");
+                if (role == Role.ADMIN) System.out.println("3. Toll Infrastructure");
                 System.out.println("4. Toll Processing");
-                System.out.println("5. Reports");
+                if (role == Role.ADMIN) {
+                    System.out.println("5. Reports");
+                    System.out.println("6. Traffic Simulation");
+                }
                 System.out.println("7. Logout");
                 System.out.println("0. Exit");
                 System.out.print("Enter your choice: ");
@@ -72,13 +75,18 @@ public class TagNexApplication {
                     System.out.println("Logged out.");
                     break;
                 }
+                if (!role.canOpen(choice)) {
+                    System.out.println("Access denied or invalid choice.");
+                    continue;
+                }
                 try {
                     switch (choice) {
-                        case "1" -> registration.run();
-                        case "2" -> walletMenu.run();
+                        case "1" -> registration.run(role);
+                        case "2" -> walletMenu.run(role);
                         case "3" -> plazaMenu.run();
-                        case "4" -> tollMenu.run();
+                        case "4" -> tollMenu.run(role);
                         case "5" -> reportMenu.run();
+                        case "6" -> tollMenu.runSimulation(role);
                         default -> System.out.println("Invalid choice.");
                     }
                 } catch (InterruptedException e) {

@@ -1,5 +1,6 @@
 package UI;
 
+import model.Role;
 import model.Tag;
 import model.TollLane;
 import model.TollPlaza;
@@ -39,28 +40,57 @@ public class TollMenu {
         this.simulation = new TollSimulation(payments);
     }
 
-    public void run() throws InterruptedException {
+    public void run(Role role) {
         while (true) {
             System.out.println("\n========== TOLL PROCESSING ==========");
             System.out.println("1. Make Toll Payment");
-            System.out.println("2. View all configuration");
-            System.out.println("3. Plaza detail");
-            System.out.println("4. Concurrent distinct passages");
-            System.out.println("5. Concurrent duplicate passage");
+            if (role == Role.ADMIN) {
+                System.out.println("2. View all configuration");
+                System.out.println("3. Plaza detail");
+            }
             System.out.println("0. Back");
 
             int choice = input.readInt("Enter choice: ");
+            if (choice == 0) return;
+            if (!role.canUseToll(choice)) {
+                System.out.println("Access denied or invalid choice.");
+                continue;
+            }
 
             try {
                 switch (choice) {
                     case 1 -> makeTollPayment();
                     case 2 -> viewConfiguration();
                     case 3 -> plazaDetail();
-                    case 4 -> runDistinctSimulation();
-                    case 5 -> runDuplicateSimulation();
+                }
+            } catch (java.util.NoSuchElementException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                System.out.println("Error: " + e.getMessage());
+            }
+        }
+    }
+
+    public void runSimulation(Role role) throws InterruptedException {
+        if (role != Role.ADMIN) {
+            System.out.println("Access denied.");
+            return;
+        }
+        while (true) {
+            System.out.println("\n========== TRAFFIC SIMULATION ==========");
+            System.out.println("1. Concurrent distinct passages");
+            System.out.println("2. Concurrent duplicate passage");
+            System.out.println("0. Back");
+            int choice = input.readInt("Enter choice: ");
+            try {
+                switch (choice) {
+                    case 1 -> runDistinctSimulation();
+                    case 2 -> runDuplicateSimulation();
                     case 0 -> { return; }
                     default -> System.out.println("Invalid choice. Try again.");
                 }
+            } catch (java.util.NoSuchElementException e) {
+                throw e;
             } catch (RuntimeException e) {
                 System.out.println("Error: " + e.getMessage());
             }
@@ -128,7 +158,11 @@ public class TollMenu {
         System.out.println("Passage ID: " + transaction.getPassageId());
         System.out.println("Vehicle: " + vehicle.getRegistrationNumber());
         System.out.println("Category: " + vehicle.getCategory());
-        System.out.println("Amount deducted: " + model.Money.format(transaction.getAmount()));
+        long deducted = 0;
+        if (!receipt.isReplay() && "SUCCESS".equals(transaction.getStatus())) {
+            deducted = transaction.getAmount();
+        }
+        System.out.println("Amount deducted: " + model.Money.format(deducted));
         System.out.println("Balance after: " + model.Money.format(transaction.getBalanceAfter()));
 
         // A replay is NOT a second successful payment.

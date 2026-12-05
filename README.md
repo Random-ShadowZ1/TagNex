@@ -6,13 +6,13 @@
 
 `Java 17+` &nbsp; `MySQL 8` &nbsp; `JDBC` &nbsp; `Terminal`
 
-[Quick start](#quick-start) · [Menu map](#menu-map) · [Team](#team-contributions) · [Structure](#project-structure) · [Database](#database) · [Tests](#tests)
+[Quick start](#quick-start) · [Menu map](#menu-map) · [Team and files](#team-contributions) · [Structure](#project-structure) · [Database](#database) · [Tests](#tests)
 
 </div>
 
 TagNex simulates a FASTag toll crossing. Register an owner and a vehicle, fund a wallet, issue a tag and collect a toll at a plaza. Operators handle the crossing and admins review collections.
 
-> **Current build** · Login accounts, owners and vehicles persist in MySQL. Wallets, tags, plazas, rates and transaction history still use memory and reset on exit.
+> **Current build** · Admin and Operator menus are active. Login accounts, owners and vehicles persist in MySQL. Wallets, tags, plazas, rates and transaction history still use memory and reset on exit.
 
 ## Quick start
 
@@ -23,14 +23,13 @@ Use JDK 17+ and MySQL 8.0.16+. Connector/J is in `lib/`. Run commands from the p
 3. Run `.\run.cmd --setup` once to create the local `admin` and `operator` accounts. Choose a separate password of at least eight characters for each. Both accounts are created together. Running setup again cannot replace them.
 4. Run `.\run.cmd` in Windows Terminal to compile and launch.
 
-On macOS or Linux, compile and run with the following commands.
+On macOS or Linux, create the local config with `cp db.example.properties db.properties` and enter your MySQL credentials. Run setup once.
 
 ```sh
-javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src src/app/TagNexApplication.java
+javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src src/app/TagNexApplication.java src/app/SetupUsers.java
+java -cp "bin:lib/*" app.SetupUsers
 java -cp "bin:lib/*" app.TagNexApplication
 ```
-
-On macOS or Linux, also compile `src/app/SetupUsers.java` with the same javac options and run `java -cp "bin:lib/*" app.SetupUsers` once before launch.
 
 ### Local accounts
 
@@ -42,28 +41,30 @@ Choose **1** at the start screen, then enter the local username and password. Us
 
 ### Try registration
 
-Open **1 → 1** to register an owner. Copy the generated ID, then use **1 → 2** with a registration such as `PB65AB1234` and category `CAR`, `BUS` or `TRUCK`. Restart and use **1 → 5** to find the owner.
+After login, open **1 → 1** to register an owner. Copy the generated ID, then use **1 → 2** with a registration such as `PB65AB1234` and category `CAR`, `BUS` or `TRUCK`. Restart and use **1 → 5** to find the owner.
 
 ## Menu map
 
-The Phase 2 plan keeps the same numbers for both roles. Restricted actions are hidden.
+**Available now** · The dashboard checks permissions before opening a menu. Typing a hidden option also triggers an access check.
 
 | Menu | Admin | Operator | Owner |
 | --- | --- | --- | --- |
 | Start · Login | Yes | Yes | [Lovish](#lovish) |
 | 1 · Owners & Vehicles | 1.1–1.5 | 1.1, 1.2, 1.5 | [Lovish](#lovish) |
 | 2 · Wallets & FASTags | 2.1–2.9 | 2.1, 2.2, 2.4, 2.7, 2.8 | [Aarzoo](#aarzoo) |
-| 3 · Toll Infrastructure | 3.1–3.5 | — | [Piyush](#piyush) · [Khwaish](#khwaish) |
-| 4 · Toll Processing | 4.1, 4.2 | 4.1–4.3 | [Khwaish](#khwaish) |
-| 5 · Reports & Analytics | 5.1–5.8 | — | [Piyush](#piyush) |
-| 6 · Traffic Simulation | 6.1–6.3 | — | [Aarzoo](#aarzoo) |
+| 3 · Toll Infrastructure | 3.1, 3.2 | — | [Piyush](#piyush) · [Khwaish](#khwaish) |
+| 4 · Toll Processing | 4.1–4.3 | 4.1 | [Khwaish](#khwaish) |
+| 5 · Reports | 5.1–5.6 | — | [Piyush](#piyush) |
+| 6 · Traffic Simulation | 6.1, 6.2 | — | [Aarzoo](#aarzoo) |
 | 7 · Logout | Yes | Yes | [Lovish](#lovish) |
 
 Use **0** to go back in a submenu or exit from the dashboard.
 
+**What changes next** · Today, 4.2 and 4.3 show configuration and plaza details for admins. The planned payment module replaces them with transaction search for both roles and the operator receipt shortcut. Menu 5.6 currently lists low balances. The team plan below covers the upcoming CSV, analytics, receipt and bulk simulation options.
+
 ## Team contributions
 
-These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO queries and tests. The current build note above tracks what is connected.
+These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO queries and tests. The file tables link to current code. The last column lists files still to be added.
 
 ### Lovish
 
@@ -71,7 +72,14 @@ These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO 
 
 - Provide Connector/J, schema, connection helper, setup guide and the sample DAO. Implement password hashing, login, logout and role checks.
 - **1.1** Register owner · **1.2** Register vehicle · **1.3** List owners · **1.4** List vehicles · **1.5** Find owner by ID. Smart Search (1.6) is optional.
-- **Files** · `DBConnection`, `UserDAO`, `OwnerDAO`, `VehicleDAO`, `User`, `Role`, `AuthService`, `LoginMenu`, `RegistrationMenu`, `OwnerService`, `VehicleService`, `IdGenerator`, `TagNexApplication`.
+
+| Feature | Source files | Planned files |
+| --- | --- | --- |
+| JDBC setup | [DBConnection.java](src/database/DBConnection.java) · [schema.sql](database/schema.sql) · [db.example.properties](db.example.properties) · [run.cmd](run.cmd) | — |
+| Sign in and permissions | [SetupUsers.java](src/app/SetupUsers.java) · [LoginMenu.java](src/UI/LoginMenu.java) · [AuthService.java](src/service/AuthService.java) · [UserDAO.java](src/dao/UserDAO.java) · [PasswordUtil.java](src/util/PasswordUtil.java) · [User.java](src/model/User.java) · [Role.java](src/model/Role.java) · [TagNexApplication.java](src/app/TagNexApplication.java) | — |
+| Register and find owners | [RegistrationMenu.java](src/UI/RegistrationMenu.java) · [OwnerService.java](src/service/OwnerService.java) · [OwnerDAO.java](src/dao/OwnerDAO.java) · [Owner.java](src/model/Owner.java) | — |
+| Register and list vehicles | [VehicleService.java](src/service/VehicleService.java) · [VehicleDAO.java](src/dao/VehicleDAO.java) · [Vehicle.java](src/model/Vehicle.java) · [Car.java](src/model/Car.java) · [Bus.java](src/model/Bus.java) · [Truck.java](src/model/Truck.java) · [IdGenerator.java](src/util/IdGenerator.java) | — |
+
 - **Demo** · Register a vehicle, restart and find the owner again. Verify that an operator cannot list all owners.
 
 ### Aarzoo
@@ -80,7 +88,14 @@ These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO 
 
 - **2.1–2.3** Create, recharge and list wallets · **2.4–2.6** Issue, list and manage FASTags · **2.7–2.9** Wallet history, owner lookup and low balances.
 - **6.1–6.3** Simulate distinct, duplicate and bulk passages with thread pools. Keep the wallet balance and recharge history in one transaction.
-- **Files** · `WalletDAO`, `TagDAO`, `WalletTagMenu`, `SimulationMenu`, `WalletService`, `TagService`, `TollSimulation`, `TollTask`, `Wallet`, `Tag`, `Money`, `RechargeTransaction`.
+
+| Feature | Source files | Planned files |
+| --- | --- | --- |
+| Wallet and recharge | [WalletTagMenu.java](src/UI/WalletTagMenu.java) · [WalletService.java](src/service/WalletService.java) · [Wallet.java](src/model/Wallet.java) · [Money.java](src/model/Money.java) · [RechargeTransaction.java](src/model/RechargeTransaction.java) | `WalletDAO.java` |
+| Issue and manage FASTags | [TagService.java](src/service/TagService.java) · [Tag.java](src/model/Tag.java) · [TagStatus.java](src/model/TagStatus.java) | `TagDAO.java` |
+| Traffic simulation | [TollMenu.java](src/UI/TollMenu.java) · [TollTask.java](src/thread/TollTask.java) · [TollSimulation.java](src/thread/TollSimulation.java) | `SimulationMenu.java` |
+| Validation | [InvalidInputException.java](src/model/InvalidInputException.java) · [TagInactiveException.java](src/model/TagInactiveException.java) · [InsufficientBalanceException.java](src/model/InsufficientBalanceException.java) · [RecordNotFoundException.java](src/model/RecordNotFoundException.java) | — |
+
 - **Demo** · Submit one passage to five workers and verify that only one debit succeeds.
 
 ### Khwaish
@@ -89,7 +104,13 @@ These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO 
 
 - **3.3–3.5** View, update and import rates from CSV. Report invalid rows and the import time.
 - **4.1–4.3** Make a payment, find a toll transaction and open the operator receipt shortcut. Save receipt text after commit.
-- **Files** · `TollRateDAO`, `TransactionDAO`, `TollRateMenu`, `TollMenu`, `CSVImportService`, `ReceiptFileWriter`, `PaymentProcessor`, `TollPaymentService`, `TollRateService`.
+
+| Feature | Source files | Planned files |
+| --- | --- | --- |
+| Toll rates and CSV import | [TollRateService.java](src/service/TollRateService.java) · [TollRate.java](src/model/TollRate.java) | `TollRateDAO.java` · `TollRateMenu.java` · `CSVImportService.java` |
+| Toll payment and lookup | [TollMenu.java](src/UI/TollMenu.java) · [PaymentProcessor.java](src/service/PaymentProcessor.java) · [TollPaymentService.java](src/service/TollPaymentService.java) · [TollRequest.java](src/model/TollRequest.java) · [TollTransaction.java](src/model/TollTransaction.java) | `TransactionDAO.java` |
+| Receipt export | [TollReceipt.java](src/model/TollReceipt.java) | `ReceiptFileWriter.java` |
+
 - **Demo** · Import `P1,CAR,80`, charge the revised rate and retry the same passage without a second debit.
 
 ### Piyush
@@ -98,7 +119,14 @@ These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO 
 
 - **3.1–3.2** Create plazas and list lanes · **5.1–5.5** Show summary, plaza and category totals, wallet history and toll history.
 - **5.6–5.8** Rank plazas, analyse traffic and success rates, filter by date and format the shared receipt for 5.8 and 4.3.
-- **Files** · `PlazaDAO`, `LaneDAO`, `ReportDAO`, `PlazaMenu`, `ReportMenu`, `AnalyticsMenu`, `PlazaService`, `ReportService`, `AnalyticsService`, `ReceiptService`.
+
+| Feature | Source files | Planned files |
+| --- | --- | --- |
+| Plazas and lanes | [PlazaMenu.java](src/UI/PlazaMenu.java) · [PlazaService.java](src/service/PlazaService.java) · [TollPlaza.java](src/model/TollPlaza.java) · [TollLane.java](src/model/TollLane.java) | `PlazaDAO.java` · `LaneDAO.java` |
+| Reports and receipts | [ReportMenu.java](src/UI/ReportMenu.java) · [ReportService.java](src/service/ReportService.java) · [Transaction.java](src/model/Transaction.java) · [TransactionStatus.java](src/model/TransactionStatus.java) | `ReportDAO.java` · `ReceiptService.java` |
+| Analytics and date filters | — | `AnalyticsMenu.java` · `AnalyticsService.java` |
+| Phase 1 storage and input | [InMemoryStore.java](src/storage/InMemoryStore.java) · [InputReader.java](src/util/InputReader.java) · [DemoData.java](src/util/DemoData.java) | — |
+
 - **Demo** · Group successful tolls by plaza, sum revenue and display the top three.
 
 ## Project structure
@@ -136,16 +164,17 @@ TagNex/
 
 ## Tests
 
-Run these from PowerShell after database setup. The DAO tests roll back their sample rows. MySQL may still skip generated IDs.
+Run these from PowerShell after database setup. [Connection](tests/ConnectionTest.java), [owner](tests/OwnerDAOTest.java), [vehicle](tests/VehicleDAOTest.java), [password](tests/PasswordTest.java) and [permission](tests/RoleTest.java) checks use plain Java. The DAO tests roll back their sample rows. MySQL may still skip generated IDs.
 
 ```powershell
-javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src tests/ConnectionTest.java tests/OwnerDAOTest.java tests/VehicleDAOTest.java tests/PasswordTest.java
+javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src tests/ConnectionTest.java tests/OwnerDAOTest.java tests/VehicleDAOTest.java tests/PasswordTest.java tests/RoleTest.java
 java -cp "bin;lib/*" ConnectionTest
 java -cp "bin;lib/*" OwnerDAOTest
 java -cp "bin;lib/*" VehicleDAOTest
 java -cp "bin;lib/*" PasswordTest
+java -cp "bin;lib/*" RoleTest
 ```
 
-The tests check connectivity, owner names containing quotes, invalid IDs, rollback, duplicate registrations and the mapping of cars, buses and trucks.
+The tests check passwords, role permissions, connectivity, owner names containing quotes, invalid IDs, rollback, duplicate registrations and the mapping of cars, buses and trucks.
 
 [Phase 1 reference](docs/Phase1.md) · [Original diagrams](docs/diagrams/) · [Back to top](#tagnex)

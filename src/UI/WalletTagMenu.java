@@ -4,41 +4,45 @@ import java.util.List;
 import java.util.Scanner;
 
 import model.Money;
+import model.Owner;
+import model.Role;
+import service.OwnerService;
 import model.Tag;
 import model.TagStatus;
 import model.Wallet;
 import service.TagService;
-import service.VehicleService;
 import service.WalletService;
 
 public class WalletTagMenu {
 
     private final Scanner scanner;
+    private final OwnerService owners;
     private final WalletService walletService;
     private final TagService tagService;
-    private final VehicleService vehicleService;
 
-    public WalletTagMenu(Scanner scanner, WalletService walletService,
-            TagService tagService, VehicleService vehicleService) {
+    public WalletTagMenu(Scanner scanner, OwnerService owners, WalletService walletService,
+            TagService tagService) {
         this.scanner = scanner;
+        this.owners = owners;
         this.walletService = walletService;
         this.tagService = tagService;
-        this.vehicleService = vehicleService;
     }
 
-    public void run() {
+    public void run(Role role) {
         while (true) {
             System.out.println();
             System.out.println("--- Wallets & FASTags Menu ---");
             System.out.println("1. Create wallet for owner");
             System.out.println("2. Recharge wallet");
-            System.out.println("3. List all wallets");
+            if (role == Role.ADMIN) System.out.println("3. List all wallets");
             System.out.println("4. Issue FASTag to vehicle");
-            System.out.println("5. List all FASTags");
-            System.out.println("6. Change Tag status (ACTIVE / BLOCKED)");
+            if (role == Role.ADMIN) {
+                System.out.println("5. List all FASTags");
+                System.out.println("6. Change Tag status (ACTIVE / BLOCKED)");
+            }
             System.out.println("7. View wallet transaction history");
             System.out.println("8. View wallets by owner");
-            System.out.println("9. View low-balance wallets");
+            if (role == Role.ADMIN) System.out.println("9. View low-balance wallets");
             System.out.println("0. Back to Main Menu");
             System.out.print("Enter your choice: ");
 
@@ -47,6 +51,10 @@ public class WalletTagMenu {
             }
 
             String choice = scanner.nextLine().trim();
+            if (!choice.equals("0") && !role.canUseWallet(choice)) {
+                System.out.println("Access denied or invalid choice.");
+                continue;
+            }
 
             switch (choice) {
                 case "1" -> {
@@ -56,7 +64,12 @@ public class WalletTagMenu {
                     String ownerId = scanner.nextLine().trim();
 
                     try {
-                        Wallet wallet = walletService.create(ownerId);
+                        Owner owner = owners.findOwnerById(ownerId);
+                        if (owner == null) {
+                            System.out.println("Owner not found.");
+                            continue;
+                        }
+                        Wallet wallet = walletService.create(owner.getOwnerId());
                         System.out.println("Wallet created successfully! Wallet ID: " + wallet.getWalletId());
                     } catch (Exception ex) {
                         System.out.println("Error: " + ex.getMessage());
