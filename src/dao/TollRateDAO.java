@@ -107,6 +107,40 @@ public class TollRateDAO {
         return null;
     }
 
+    // Insert a new rate or update an existing rate
+    public void saveOrUpdate(
+            Connection connection, TollRate rate)
+            throws SQLException {
+
+        if (rate == null) {
+            throw new IllegalArgumentException("Toll rate cannot be null.");
+        }
+
+        long databaseId = toDatabaseId(connection, rate.getPlazaId());
+        String category = normalizeCategory(rate.getCategory());
+
+        if (rate.getAmountPaise() <= 0) {
+            throw new IllegalArgumentException("Rate must be positive.");
+        }
+
+        String query =
+                "INSERT INTO toll_rates "
+                        + "(plaza_id, category, amount_paise) "
+                        + "VALUES (?, ?, ?) "
+                        + "ON DUPLICATE KEY UPDATE "
+                        + "amount_paise = VALUES(amount_paise), "
+                        + "updated_at = CURRENT_TIMESTAMP";
+
+        try (PreparedStatement ps = connection.prepareStatement(query)) {
+
+            ps.setLong(1, databaseId);
+            ps.setString(2, category);
+            ps.setLong(3, rate.getAmountPaise());
+
+            ps.executeUpdate();
+        }
+    }
+
     // Convert database row into TollRate object
     private TollRate readRate(ResultSet rs) throws SQLException {
 
