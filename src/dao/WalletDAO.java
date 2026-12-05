@@ -5,6 +5,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import model.Wallet;
 
@@ -66,6 +68,76 @@ public class WalletDAO {
                     return readWallet(resultSet);
                 }
                 return null;
+            }
+        }
+    }
+
+    public List<Wallet> findAll(Connection connection) throws SQLException {
+        List<Wallet> wallets = new ArrayList<>();
+        String query = "SELECT wallet_id, owner_id, balance_paise FROM wallets ORDER BY wallet_id";
+        try (PreparedStatement preparedStatement = connection.prepareStatement(query);
+             ResultSet resultSet = preparedStatement.executeQuery()) {
+            while (resultSet.next()) {
+                wallets.add(readWallet(resultSet));
+            }
+        }
+        return wallets;
+    }
+
+    public List<Wallet> findAllByOwnerId(Connection connection, String ownerId) throws SQLException {
+        List<Wallet> wallets = new ArrayList<>();
+        long id = OwnerDAO.databaseId(ownerId);
+        if (id == 0) {
+            return wallets;
+        }
+
+        String query = "SELECT wallet_id, owner_id, balance_paise FROM wallets WHERE owner_id = ? "
+                + "ORDER BY wallet_id";
+        try (PreparedStatement preparedStatement = connection.prepareStatement(query)) {
+            preparedStatement.setLong(1, id);
+            try (ResultSet resultSet = preparedStatement.executeQuery()) {
+                while (resultSet.next()) {
+                    wallets.add(readWallet(resultSet));
+                }
+            }
+        }
+        return wallets;
+    }
+
+    public Wallet findByIdForUpdate(Connection connection, String walletId) throws SQLException {
+        long id = walletDatabaseId(walletId);
+        if (id == 0) {
+            return null;
+        }
+
+        String query = "SELECT wallet_id, owner_id, balance_paise FROM wallets WHERE wallet_id = ? FOR UPDATE";
+        try (PreparedStatement preparedStatement = connection.prepareStatement(query)) {
+            preparedStatement.setLong(1, id);
+            try (ResultSet resultSet = preparedStatement.executeQuery()) {
+                if (resultSet.next()) {
+                    return readWallet(resultSet);
+                }
+                return null;
+            }
+        }
+    }
+
+    public void updateBalance(Connection connection, String walletId, long newBalancePaise) throws SQLException {
+        long id = walletDatabaseId(walletId);
+        if (id == 0) {
+            throw new SQLException("Invalid wallet ID.");
+        }
+        if (newBalancePaise < 0) {
+            throw new IllegalArgumentException("Wallet balance cannot be negative.");
+        }
+
+        String query = "UPDATE wallets SET balance_paise = ? WHERE wallet_id = ?";
+        try (PreparedStatement preparedStatement = connection.prepareStatement(query)) {
+            preparedStatement.setLong(1, newBalancePaise);
+            preparedStatement.setLong(2, id);
+            int rowsAffected = preparedStatement.executeUpdate();
+            if (rowsAffected != 1) {
+                throw new SQLException("Could not update the wallet balance.");
             }
         }
     }
