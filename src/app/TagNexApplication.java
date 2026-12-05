@@ -1,11 +1,15 @@
 package app;
 
+import UI.LoginMenu;
 import UI.PlazaMenu;
 import UI.RegistrationMenu;
 import UI.ReportMenu;
 import UI.TollMenu;
 import UI.WalletTagMenu;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
+import model.Role;
+import service.AuthService;
 import service.OwnerService;
 import service.PaymentProcessor;
 import service.PlazaService;
@@ -16,85 +20,75 @@ import service.TollRateService;
 import service.VehicleService;
 import service.WalletService;
 import storage.InMemoryStore;
-import util.DemoData;
 import util.InputReader;
 
 public class TagNexApplication {
 
     public static void main(String[] args) {
+        try (Scanner scanner = new Scanner(System.in)) {
+            run(scanner);
+        } catch (NoSuchElementException e) {
+            System.out.println("Input closed.");
+        }
+    }
+
+    private static void run(Scanner scanner) {
         InMemoryStore store = new InMemoryStore();
+        OwnerService owners = new OwnerService();
+        VehicleService vehicles = new VehicleService();
+        WalletService wallets = new WalletService(store);
+        TagService tags = new TagService(store, vehicles, wallets);
+        PlazaService plazas = new PlazaService(store);
+        TollRateService rates = new TollRateService(store, plazas);
+        PaymentProcessor payments = new TollPaymentService(store, tags, vehicles, wallets, plazas, rates);
+        ReportService reports = new ReportService(store, vehicles);
 
-        OwnerService ownerService = new OwnerService();
-        VehicleService vehicleService = new VehicleService();
-        WalletService walletService = new WalletService(store);
-        TagService tagService = new TagService(store, vehicleService, walletService);
-        PlazaService plazaService = new PlazaService(store);
-        TollRateService tollRateService = new TollRateService(store, plazaService);
-
-        PaymentProcessor paymentProcessor = new TollPaymentService(
-                store, tagService, vehicleService, walletService, plazaService, tollRateService);
-
-        ReportService reportService = new ReportService(store, vehicleService);
-
-        Scanner scanner = new Scanner(System.in);
         InputReader input = new InputReader(scanner);
+        LoginMenu login = new LoginMenu(scanner, new AuthService());
+        RegistrationMenu registration = new RegistrationMenu(scanner, owners, vehicles);
+        WalletTagMenu walletMenu = new WalletTagMenu(scanner, wallets, tags, vehicles);
+        PlazaMenu plazaMenu = new PlazaMenu(scanner, plazas);
+        TollMenu tollMenu = new TollMenu(input, payments, plazas, rates, tags, vehicles);
+        ReportMenu reportMenu = new ReportMenu(input, reports, wallets, tags, vehicles);
 
-        TollMenu tollMenu = new TollMenu(
-                input, paymentProcessor, plazaService, tollRateService, tagService, vehicleService);
+        while (true) {
+            Role role = login.run();
+            if (role == null) return;
 
-        RegistrationMenu registrationMenu = new RegistrationMenu(scanner, ownerService, vehicleService);
-
-        PlazaMenu plazaMenu = new PlazaMenu(scanner, plazaService);
-
-        ReportMenu reportMenu = new ReportMenu(input, reportService, walletService, tagService, vehicleService);
-        WalletTagMenu walletTagMenu = new WalletTagMenu(scanner, walletService, tagService, vehicleService);
-
-        // DemoData is intentionally empty. Keeping the call preserves app structure.
-        DemoData.seed(store, ownerService, vehicleService, walletService, tagService, plazaService, paymentProcessor);
-
-        try {
             while (true) {
-                System.out.println();
-                System.out.println("=================================");
-                System.out.println("        TagNex Main Menu");
-                System.out.println("=================================");
+                System.out.println("\n=== TagNex | " + role + " ===");
                 System.out.println("1. Owners & Vehicles");
                 System.out.println("2. Wallets & FASTags");
                 System.out.println("3. Toll Infrastructure");
                 System.out.println("4. Toll Processing");
                 System.out.println("5. Reports");
+                System.out.println("7. Logout");
                 System.out.println("0. Exit");
                 System.out.print("Enter your choice: ");
-
-                if (!scanner.hasNextLine()) {
-                    return;
-                }
-
+                if (!scanner.hasNextLine()) return;
                 String choice = scanner.nextLine().trim();
-
-                switch (choice) {
-                    case "1" -> registrationMenu.run();
-                    case "2" -> walletTagMenu.run();
-                    case "3" -> plazaMenu.run();
-                    case "4" -> {
-                        try {
-                            tollMenu.run();
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
-                            System.out.println("Toll processing was interrupted.");
-                        }
+                if (choice.equals("0")) return;
+                if (choice.equals("7")) {
+                    System.out.println("Logged out.");
+                    break;
+                }
+                try {
+                    switch (choice) {
+                        case "1" -> registration.run();
+                        case "2" -> walletMenu.run();
+                        case "3" -> plazaMenu.run();
+                        case "4" -> tollMenu.run();
+                        case "5" -> reportMenu.run();
+                        default -> System.out.println("Invalid choice.");
                     }
-                    case "5" -> reportMenu.run();
-                    case "0" -> {
-                        System.out.println("Exiting TagNex. Goodbye!");
-                        return;
-                    }
-                    default -> System.out.println("Invalid choice. Try again.");
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    System.out.println("Toll processing was interrupted.");
+                    return;
+                } catch (IllegalStateException e) {
+                    System.out.println(e.getMessage());
                 }
             }
-        } finally {
-            scanner.close();
         }
     }
-
 }

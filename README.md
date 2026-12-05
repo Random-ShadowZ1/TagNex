@@ -12,7 +12,7 @@
 
 TagNex simulates a FASTag toll crossing. Register an owner and a vehicle, fund a wallet, issue a tag and collect a toll at a plaza. Operators handle the crossing and admins review collections.
 
-> **Current build** · Owners and vehicles persist in MySQL. Wallets, tags, plazas, rates and transaction history still use memory and reset on exit.
+> **Current build** · Login accounts, owners and vehicles persist in MySQL. Wallets, tags, plazas, rates and transaction history still use memory and reset on exit.
 
 ## Quick start
 
@@ -35,6 +35,10 @@ On macOS or Linux, also compile `src/app/SetupUsers.java` with the same javac op
 ### Local accounts
 
 The application accounts are separate from the MySQL username. [PasswordUtil](src/util/PasswordUtil.java) derives a 32-byte hash with PBKDF2-HMAC-SHA256, 600,000 iterations and a fresh 16-byte random salt for each account. See the [OWASP password storage guide](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
+
+### Sign in
+
+Choose **1** at the start screen, then enter the local username and password. Use **7** to log out without losing the current session's wallet and plaza data. Use **0** to exit. For a hidden password prompt, launch in a real terminal.
 
 ### Try registration
 
