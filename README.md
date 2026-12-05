@@ -20,7 +20,8 @@ Use JDK 17+ and MySQL 8.0.16+. Connector/J is in `lib/`. Run commands from the p
 
 1. Open [schema.sql](database/schema.sql) in MySQL Workbench and run the full file. It creates nine tables in `tagnex` and preserves existing rows.
 2. Run `Copy-Item db.example.properties db.properties` once in PowerShell. Set your MySQL URL, username and password in the local copy. Git ignores this file.
-3. Run `.\run.cmd` in Windows Terminal to compile and launch.
+3. Run `.\run.cmd --setup` once to create the local `admin` and `operator` accounts. Choose a separate password of at least eight characters for each. Both accounts are created together. Running setup again cannot replace them.
+4. Run `.\run.cmd` in Windows Terminal to compile and launch.
 
 On macOS or Linux, compile and run with the following commands.
 
@@ -28,6 +29,12 @@ On macOS or Linux, compile and run with the following commands.
 javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src src/app/TagNexApplication.java
 java -cp "bin:lib/*" app.TagNexApplication
 ```
+
+On macOS or Linux, also compile `src/app/SetupUsers.java` with the same javac options and run `java -cp "bin:lib/*" app.SetupUsers` once before launch.
+
+### Local accounts
+
+The application accounts are separate from the MySQL username. [PasswordUtil](src/util/PasswordUtil.java) derives a 32-byte hash with PBKDF2-HMAC-SHA256, 600,000 iterations and a fresh 16-byte random salt for each account. See the [OWASP password storage guide](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html).
 
 ### Try registration
 
@@ -128,10 +135,11 @@ TagNex/
 Run these from PowerShell after database setup. The DAO tests roll back their sample rows. MySQL may still skip generated IDs.
 
 ```powershell
-javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src tests/ConnectionTest.java tests/OwnerDAOTest.java tests/VehicleDAOTest.java
+javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src tests/ConnectionTest.java tests/OwnerDAOTest.java tests/VehicleDAOTest.java tests/PasswordTest.java
 java -cp "bin;lib/*" ConnectionTest
 java -cp "bin;lib/*" OwnerDAOTest
 java -cp "bin;lib/*" VehicleDAOTest
+java -cp "bin;lib/*" PasswordTest
 ```
 
 The tests check connectivity, owner names containing quotes, invalid IDs, rollback, duplicate registrations and the mapping of cars, buses and trucks.

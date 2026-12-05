@@ -13,3 +13,6 @@ sources.txt
 
 # Local MySQL credentials
 /db.properties
+
+# Local exports and team planning files
+/output/
