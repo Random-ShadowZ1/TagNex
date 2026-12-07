@@ -21,6 +21,8 @@ import service.VehicleService;
 import service.WalletService;
 import storage.InMemoryStore;
 import util.InputReader;
+import UI.TollRateMenu;
+import service.CSVImportService;
 
 public class TagNexApplication {
 
@@ -42,12 +44,13 @@ public class TagNexApplication {
         TollRateService rates = new TollRateService(store, plazas);
         PaymentProcessor payments = new TollPaymentService(store, tags, vehicles, wallets, plazas, rates);
         ReportService reports = new ReportService(store, vehicles, tags, plazas);
-
+        CSVImportService csvImport = new CSVImportService(rates);
+        TollRateMenu tollRateMenu = new TollRateMenu(scanner, rates, csvImport);
         InputReader input = new InputReader(scanner);
         LoginMenu login = new LoginMenu(scanner, new AuthService());
         RegistrationMenu registration = new RegistrationMenu(scanner, owners, vehicles);
         WalletTagMenu walletMenu = new WalletTagMenu(scanner, owners, wallets, tags);
-        PlazaMenu plazaMenu = new PlazaMenu(scanner, plazas);
+        PlazaMenu plazaMenu = new PlazaMenu(scanner, plazas, tollRateMenu);
         TollMenu tollMenu = new TollMenu(input, payments, plazas, rates, tags, vehicles);
         ReportMenu reportMenu = new ReportMenu(input, reports, wallets, tags, vehicles);
 
