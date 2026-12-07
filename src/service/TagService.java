@@ -1,89 +1,131 @@
-
 package service;
 
+import dao.TagDAO;
+import dao.VehicleDAO;
+import dao.WalletDAO;
+import database.DBConnection;
+import java.sql.Connection;
+import java.sql.SQLException;
+import java.util.List;
+import java.util.Locale;
+import model.InvalidInputException;
+import model.RecordNotFoundException;
 import model.Tag;
+import model.TagStatus;
 import model.Vehicle;
 import model.Wallet;
-import model.TagStatus;
-import model.RecordNotFoundException;
-import model.InvalidInputException;
 import storage.InMemoryStore;
 
-import java.util.List;
-
 public class TagService {
+    private final TagDAO tags = new TagDAO();
+    private final VehicleDAO vehicles = new VehicleDAO();
+    private final WalletDAO wallets = new WalletDAO();
 
-    private final InMemoryStore store;
-    private final VehicleService vehicles;
-    private final WalletService wallets;
-
-    public TagService(InMemoryStore store, VehicleService vehicles, WalletService wallets) {
-        this.store = store;
-        this.vehicles = vehicles;
-        this.wallets = wallets;
+    public TagService() {
     }
 
-    public Tag issue(String registrationNumber, String walletId) {
+    // Kept for compatibility with the current application constructor.
+    public TagService(InMemoryStore store, VehicleService vehicles, WalletService wallets) {
+        this();
+    }
 
-        Vehicle vehicle = vehicles.findVehicleByRegistration(registrationNumber);
-
-        if (vehicle == null) {
-            throw new RecordNotFoundException("Vehicle not found");
+    public Tag issue(String vehicleRegistration, String walletId) {
+        String registration = normalize(vehicleRegistration);
+        if (registration.isEmpty()) {
+            throw new InvalidInputException("Vehicle registration is required.");
+        }
+        if (walletId == null || !walletId.trim().toUpperCase(Locale.ROOT)
+                .matches("WAL-[1-9][0-9]{0,18}")) {
+            throw new InvalidInputException("Enter a valid wallet ID.");
         }
 
-        Wallet wallet = wallets.find(walletId);
+        try (Connection connection = DBConnection.getConnection()) {
+            Vehicle vehicle = vehicles.findByRegistration(connection, registration);
+            if (vehicle == null) {
+                throw new RecordNotFoundException("Vehicle not found");
+            }
 
-        if (!vehicle.getOwnerId().equals(wallet.getOwnerId())) {
-            throw new InvalidInputException("Wallet does not belong to vehicle owner");
-        }
-
-        for (Tag tag : store.getTags()) {
-            if (tag.getRegistrationNumber().equalsIgnoreCase(vehicle.getRegistrationNumber())) {
+            Wallet wallet = wallets.findById(connection, walletId);
+            if (wallet == null) {
+                throw new RecordNotFoundException("Wallet not found");
+            }
+            if (!vehicle.getOwnerId().equals(wallet.getOwnerId())) {
+                throw new InvalidInputException("Wallet does not belong to vehicle owner");
+            }
+            if (tags.findByVehicle(connection, registration) != null) {
                 throw new InvalidInputException("Tag already exists for this vehicle");
             }
+
+            Tag tag = new Tag(null, vehicle.getRegistrationNumber(), wallet.getWalletId());
+            return tags.save(connection, tag);
+        } catch (SQLException e) {
+            if (e.getErrorCode() == 1062) {
+                throw new InvalidInputException("Tag already exists for this vehicle");
+            }
+            throw new IllegalStateException("Could not issue tag. Check MySQL.", e);
         }
-
-        String tagId = "TAG-" + (store.getTags().size() + 101);
-
-        Tag tag = new Tag(tagId, vehicle.getRegistrationNumber(), walletId);
-
-        store.addTag(tag);
-
-        return tag;
     }
 
     public Tag find(String tagId) {
-
-        Tag tag = store.getTag(tagId);
-
-        if (tag == null) {
-            throw new RecordNotFoundException("Tag not found");
+        validateTagId(tagId);
+        try (Connection connection = DBConnection.getConnection()) {
+            Tag tag = tags.findById(connection, tagId);
+            if (tag == null) {
+                throw new RecordNotFoundException("Tag not found");
+            }
+            return tag;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not look up the tag. Check MySQL.", e);
         }
-
-        return tag;
     }
 
-    public Tag byVehicle(String registrationNumber) {
-
-        for (Tag tag : store.getTags()) {
-            if (tag.getRegistrationNumber().equalsIgnoreCase(registrationNumber)) {
-                return tag;
+    public Tag byVehicle(String registration) {
+        String normalizedRegistration = normalize(registration);
+        try (Connection connection = DBConnection.getConnection()) {
+            Tag tag = tags.findByVehicle(connection, normalizedRegistration);
+            if (tag == null) {
+                throw new RecordNotFoundException("Tag not found for this vehicle");
             }
+            return tag;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not look up the vehicle tag. Check MySQL.", e);
         }
-
-        throw new RecordNotFoundException("Tag not found for this vehicle");
     }
 
     public List<Tag> list() {
-        return store.getTags();
+        try (Connection connection = DBConnection.getConnection()) {
+            return tags.findAll(connection);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not list tags. Check MySQL.", e);
+        }
     }
 
     public Tag setStatus(String tagId, TagStatus status) {
+        validateTagId(tagId);
+        if (status == null) {
+            throw new InvalidInputException("Tag status is required.");
+        }
+        try (Connection connection = DBConnection.getConnection()) {
+            Tag tag = tags.findById(connection, tagId);
+            if (tag == null) {
+                throw new RecordNotFoundException("Tag not found");
+            }
+            tags.updateStatus(connection, tagId, status);
+            tag.setStatus(status);
+            return tag;
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not update tag status. Check MySQL.", e);
+        }
+    }
 
-        Tag tag = find(tagId);
+    private String normalize(String value) {
+        return value == null ? "" : value.trim().toUpperCase(Locale.ROOT);
+    }
 
-        tag.setStatus(status);
-
-        return tag;
+    private void validateTagId(String tagId) {
+        if (tagId == null || !tagId.trim().toUpperCase(Locale.ROOT)
+                .matches("TAG-[1-9][0-9]{0,18}")) {
+            throw new InvalidInputException("Enter a valid tag ID.");
+        }
     }
 }
