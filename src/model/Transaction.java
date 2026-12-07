@@ -3,7 +3,8 @@ package model;
 import java.time.LocalDateTime;
 
 public abstract class Transaction {
-// Avoid using private String transactionId; bcz because the transaction record should not change after creation and if we don't use final then it becomes mutable means it can change over time.
+
+    // Immutable fields matching the unified transactions table (amounts in paise).
     private final String transactionId;
     private final String walletId;
     private final long amount;
@@ -17,7 +18,6 @@ public abstract class Transaction {
             long amount,
             long balanceAfter,
             String status) {
-
         this(transactionId, walletId, amount, balanceAfter, status, LocalDateTime.now());
     }
 
@@ -28,7 +28,6 @@ public abstract class Transaction {
             long balanceAfter,
             String status,
             LocalDateTime timestamp) {
-
         this.transactionId = transactionId;
         this.walletId = walletId;
         this.amount = amount;
