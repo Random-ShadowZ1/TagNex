@@ -1,3 +1,4 @@
+
 package UI;
 
 import model.Money;
@@ -41,6 +42,8 @@ public class ReportMenu {
             System.out.println("4. Wallet history");
             System.out.println("5. Toll history");
             System.out.println("6. Low-balance wallets");
+            System.out.println("7. Search by Transaction ID");
+            System.out.println("8. Search by Passage ID");
             System.out.println("0. Back");
 
             int choice = input.readInt("Enter your choice: ");
@@ -52,6 +55,8 @@ public class ReportMenu {
                 case 4 -> showWalletHistory();
                 case 5 -> showTollHistory();
                 case 6 -> showLowBalanceWallets();
+                case 7 -> searchByTransactionId();
+                case 8 -> searchByPassageId();
                 case 0 -> { return; }
                 default -> System.out.println("Invalid choice. Try again.");
             }
@@ -72,6 +77,7 @@ public class ReportMenu {
         Map<String, Long> collections = reports.collectionsByPlaza();
 
         System.out.println("\n===== COLLECTIONS BY PLAZA =====");
+
         if (collections.isEmpty()) {
             System.out.println("No successful toll collections yet.");
             return;
@@ -86,6 +92,7 @@ public class ReportMenu {
         Map<String, Long> collections = reports.collectionsByCategory();
 
         System.out.println("\n===== COLLECTIONS BY CATEGORY =====");
+
         if (collections.isEmpty()) {
             System.out.println("No successful toll collections yet.");
             return;
@@ -104,6 +111,7 @@ public class ReportMenu {
             List<Transaction> history = reports.recentFirst(walletId);
 
             System.out.println("\n===== WALLET HISTORY =====");
+
             if (history.isEmpty()) {
                 System.out.println("No transactions found for this wallet.");
                 return;
@@ -112,15 +120,12 @@ public class ReportMenu {
             for (Transaction transaction : history) {
                 printTransaction(transaction);
             }
+
         } catch (Exception ex) {
             System.out.println("Error: " + ex.getMessage());
         }
     }
 
-    /**
-     * Working toll-history filter.
-     * Leave any field blank to include all values.
-     */
     private void showTollHistory() {
         System.out.println("\n===== TOLL HISTORY FILTER =====");
         System.out.println("Leave a field blank for all.");
@@ -140,14 +145,17 @@ public class ReportMenu {
             return;
         }
 
-        if (!status.isEmpty() && !status.equals("SUCCESS") && !status.equals("FAILED")) {
+        if (!status.isEmpty() && !status.equals("SUCCESS")
+                && !status.equals("FAILED")) {
             System.out.println("Invalid status. Use SUCCESS, FAILED or blank.");
             return;
         }
 
-        List<TollTransaction> history = reports.tollHistory(plazaId, category, status);
+        List<TollTransaction> history =
+                reports.tollHistory(plazaId, category, status);
 
         System.out.println("\n===== TOLL HISTORY =====");
+
         if (history.isEmpty()) {
             System.out.println("No toll transactions matched the filters.");
             return;
@@ -155,6 +163,44 @@ public class ReportMenu {
 
         for (TollTransaction toll : history) {
             printTollTransaction(toll);
+        }
+    }
+
+    private void searchByTransactionId() {
+        String id = input.readRequiredLine("Enter Transaction ID: ");
+
+        try {
+            TollTransaction toll = reports.findTollByTransactionId(id);
+
+            if (toll == null) {
+                System.out.println("Transaction not found.");
+                return;
+            }
+
+            System.out.println("\n===== TRANSACTION DETAILS =====");
+            printTollTransaction(toll);
+
+        } catch (Exception e) {
+            System.out.println("Error: " + e.getMessage());
+        }
+    }
+
+    private void searchByPassageId() {
+        String id = input.readRequiredLine("Enter Passage ID: ");
+
+        try {
+            TollTransaction toll = reports.findTollByPassageId(id);
+
+            if (toll == null) {
+                System.out.println("Passage not found.");
+                return;
+            }
+
+            System.out.println("\n===== PASSAGE DETAILS =====");
+            printTollTransaction(toll);
+
+        } catch (Exception e) {
+            System.out.println("Error: " + e.getMessage());
         }
     }
 
@@ -166,6 +212,7 @@ public class ReportMenu {
             List<model.Wallet> lowBalance = wallets.lowBalance(thresholdPaise);
 
             System.out.println("\n===== LOW-BALANCE WALLETS =====");
+
             if (lowBalance.isEmpty()) {
                 System.out.println("No wallets below this threshold.");
                 return;
@@ -177,6 +224,7 @@ public class ReportMenu {
                 System.out.println("Owner ID: " + wallet.getOwnerId());
                 System.out.println("Balance: " + Money.format(wallet.getBalance()));
             }
+
         } catch (Exception ex) {
             System.out.println("Error: " + ex.getMessage());
         }
@@ -190,21 +238,7 @@ public class ReportMenu {
         System.out.println("Status: " + transaction.getStatus());
 
         if (transaction instanceof TollTransaction toll) {
-            Tag tag = tags.find(toll.getTagId());
-            if (tag != null) {
-                Vehicle vehicle = vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
-                if (vehicle != null) {
-                    System.out.println("Vehicle Registration: " + vehicle.getRegistrationNumber());
-                    System.out.println("Vehicle Category: " + vehicle.getCategory());
-                }
-            }
-
-            System.out.println("Passage ID: " + toll.getPassageId());
-            System.out.println("Plaza ID: " + toll.getPlazaId());
-            System.out.println("Lane ID: " + toll.getLaneId());
-            System.out.println("Amount Deducted: " + Money.format(toll.getAmount()));
-            System.out.println("Balance Left: " + Money.format(toll.getBalanceAfter()));
-            System.out.println("Message: " + toll.getMessage());
+            printTollTransaction(toll);
         } else {
             System.out.println("Transaction Type: WALLET RECHARGE");
         }
@@ -215,8 +249,10 @@ public class ReportMenu {
     private void printTollTransaction(TollTransaction toll) {
         Tag tag = tags.find(toll.getTagId());
         Vehicle vehicle = null;
+
         if (tag != null) {
-            vehicle = vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
+            vehicle = vehicles.findVehicleByRegistration(
+                    tag.getRegistrationNumber());
         }
 
         System.out.println("----------------------------------");
