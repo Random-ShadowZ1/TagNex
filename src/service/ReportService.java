@@ -1,5 +1,6 @@
 package service;
 
+import model.RecordNotFoundException;
 import model.Tag;
 import model.TollTransaction;
 import model.Transaction;
@@ -17,10 +18,12 @@ public class ReportService {
     private final InMemoryStore store;
 
     private final VehicleService vehicles;
+    private final TagService tagService;
 
-    public ReportService(InMemoryStore store, VehicleService vehicles) {
+    public ReportService(InMemoryStore store, VehicleService vehicles, TagService tagService) {
         this.vehicles = vehicles;
         this.store = store;
+        this.tagService = tagService;
     }
 
     public Map<String, Long> collectionsByPlaza() {
@@ -153,12 +156,13 @@ public class ReportService {
     }
 
     private String getVehicleCategory(TollTransaction toll) {
-        Tag tag = store.getTag(toll.getTagId());
-        if (tag == null) {
+        try {
+            Tag tag = tagService.find(toll.getTagId());
+            Vehicle vehicle = vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
+            return vehicle == null ? "" : vehicle.getCategory();
+        } catch (RecordNotFoundException e) {
             return "";
         }
-        Vehicle vehicle = vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
-        return vehicle == null ? "" : vehicle.getCategory();
     }
 
     private String normalize(String value) {
