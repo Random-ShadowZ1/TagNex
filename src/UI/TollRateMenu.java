@@ -72,7 +72,7 @@ public class TollRateMenu {
                 System.out.println(
                         "Plaza: " + rate.getPlazaId()
                                 + " | Category: " + rate.getCategory()
-                                + " | Amount: Rs. " + Money.format(rate.getAmountPaise())
+                                + " | Amount: " + Money.format(rate.getAmountPaise())
                 );
             }
 
