@@ -6,12 +6,22 @@ import model.TollPlaza;
 import model.TollRate;
 import storage.InMemoryStore;
 
+import database.DBConnection;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class PlazaService {
 
     private final InMemoryStore store;
+    private final Map<String, Long> databasePlazaIds = new LinkedHashMap<>();
 
     public PlazaService(InMemoryStore store) {
         this.store = store;
@@ -23,7 +33,7 @@ public class PlazaService {
      *   L2 -> TRUCK -> Rs. 100.00
      *   L3 -> BUS   -> Rs. 100.00
      */
-    public TollPlaza add(String id, String name) {
+    public synchronized TollPlaza add(String id, String name) {
         if (id == null || id.trim().isEmpty()) {
             throw new IllegalArgumentException("Plaza ID cannot be empty");
         }
@@ -31,13 +41,15 @@ public class PlazaService {
             throw new IllegalArgumentException("Plaza name cannot be empty");
         }
 
-        String normalizedId = id.trim().toUpperCase();
+        String normalizedId = id.trim().toUpperCase(Locale.ROOT);
 
         if (store.getPlaza(normalizedId) != null) {
             throw new IllegalArgumentException("Plaza ID already exists");
         }
 
+        long databaseId = saveToDatabase(name.trim(), normalizedId);
         TollPlaza plaza = new TollPlaza(normalizedId, name.trim());
+        databasePlazaIds.put(normalizedId, databaseId);
         store.addPlaza(plaza);
 
         addStandardLane(plaza, "L1", "CAR", "80");
@@ -45,6 +57,74 @@ public class PlazaService {
         addStandardLane(plaza, "L3", "BUS", "100");
 
         return plaza;
+    }
+
+    public synchronized long databaseId(String plazaId) {
+        if (plazaId == null) {
+            throw new IllegalArgumentException("Plaza ID is required.");
+        }
+        Long id = databasePlazaIds.get(plazaId.trim().toUpperCase(Locale.ROOT));
+        if (id == null) {
+            throw new IllegalArgumentException("Plaza is not connected to a database record.");
+        }
+        return id;
+    }
+
+    private long saveToDatabase(String name, String plazaId) {
+        try (Connection connection = DBConnection.getConnection()) {
+            boolean originalAutoCommit = connection.getAutoCommit();
+            try {
+                connection.setAutoCommit(false);
+                long databaseId;
+                String plazaQuery = "INSERT INTO toll_plazas (name) VALUES (?)";
+                try (PreparedStatement statement = connection.prepareStatement(
+                        plazaQuery, Statement.RETURN_GENERATED_KEYS)) {
+                    statement.setString(1, name);
+                    if (statement.executeUpdate() != 1) {
+                        throw new SQLException("Could not save the toll plaza.");
+                    }
+                    try (ResultSet keys = statement.getGeneratedKeys()) {
+                        if (!keys.next()) {
+                            throw new SQLException("No plaza ID returned.");
+                        }
+                        databaseId = keys.getLong(1);
+                    }
+                }
+
+                String[] categories = {"CAR", "TRUCK", "BUS"};
+                String[] laneNumbers = {"L1", "L2", "L3"};
+                long[] amountsPaise = {8000, 10000, 10000};
+                String laneQuery = "INSERT INTO toll_lanes (plaza_id, lane_id, category) VALUES (?, ?, ?)";
+                String rateQuery = "INSERT INTO toll_rates (plaza_id, category, amount_paise) VALUES (?, ?, ?)";
+                try (PreparedStatement laneStatement = connection.prepareStatement(laneQuery);
+                     PreparedStatement rateStatement = connection.prepareStatement(rateQuery)) {
+                    for (int i = 0; i < categories.length; i++) {
+                        laneStatement.setLong(1, databaseId);
+                        laneStatement.setString(2, plazaId + "-" + laneNumbers[i]);
+                        laneStatement.setString(3, categories[i]);
+                        laneStatement.executeUpdate();
+
+                        rateStatement.setLong(1, databaseId);
+                        rateStatement.setString(2, categories[i]);
+                        rateStatement.setLong(3, amountsPaise[i]);
+                        rateStatement.executeUpdate();
+                    }
+                }
+                connection.commit();
+                return databaseId;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
+            } finally {
+                connection.setAutoCommit(originalAutoCommit);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not save plaza configuration. Check MySQL.", e);
+        }
     }
 
     private void addStandardLane(TollPlaza plaza, String laneNumber, String category, String amountRs) {

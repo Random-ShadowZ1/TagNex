@@ -5,6 +5,13 @@ import model.TollReceipt;
 import model.TollRequest;
 import model.TollTransaction;
 import service.PaymentProcessor;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 public class TollSimulation {
 
@@ -19,27 +26,32 @@ public class TollSimulation {
      * Every different passage ID can represent a separate payment.
      */
     public void runDistinctPassages(TollRequest[] requests) throws InterruptedException {
-        Thread[] threads = new Thread[requests.length];
-        TollTask[] tasks = new TollTask[requests.length];
-
-        for (int i = 0; i < requests.length; i++) {
-            tasks[i] = new TollTask(processor, requests[i]);
-            threads[i] = new Thread(tasks[i]);
-            threads[i].start();
-        }
-
-        for (Thread thread : threads) {
-            thread.join();
-        }
-
         System.out.println("\n===== DISTINCT PASSAGE RESULTS =====");
 
-        for (int i = 0; i < tasks.length; i++) {
-            if (tasks[i].getFailure() != null) {
-                System.out.println("Task " + (i + 1) + " failed: " + tasks[i].getFailure().getMessage());
-            } else {
-                printReceipt("Task " + (i + 1), tasks[i].getReceipt());
+        if (requests == null || requests.length == 0) {
+            System.out.println("No passage requests to process.");
+            return;
+        }
+
+        ExecutorService executor = Executors.newFixedThreadPool(Math.min(4, requests.length));
+        try {
+            List<Future<TollReceipt>> results = new ArrayList<>();
+            for (TollRequest request : requests) {
+                Callable<TollReceipt> task = () -> processor.process(request);
+                results.add(executor.submit(task));
             }
+
+            for (int i = 0; i < results.size(); i++) {
+                try {
+                    printReceipt("Task " + (i + 1), results.get(i).get());
+                } catch (ExecutionException e) {
+                    Throwable cause = e.getCause();
+                    String message = cause == null ? e.getMessage() : cause.getMessage();
+                    System.out.println("Task " + (i + 1) + " failed: " + message);
+                }
+            }
+        } finally {
+            executor.shutdown();
         }
     }
 

@@ -15,6 +15,67 @@ import model.TransactionStatus;
 
 public class TransactionDAO {
 
+    public TollTransaction insertToll(
+            Connection connection,
+            String walletId,
+            long amountPaise,
+            long balanceAfterPaise,
+            TransactionStatus status,
+            String passageId,
+            String tagId,
+            long plazaDatabaseId,
+            String plazaId,
+            String laneId,
+            String message) throws SQLException {
+        long walletDatabaseId = walletDatabaseId(walletId);
+        long tagDatabaseId = prefixedDatabaseId(tagId, "TAG-");
+        if (walletDatabaseId == 0 || tagDatabaseId == 0 || plazaDatabaseId == 0) {
+            throw new SQLException("Invalid wallet, tag, or plaza ID.");
+        }
+        if (amountPaise <= 0 || balanceAfterPaise < 0 || status == null
+                || passageId == null || passageId.isBlank() || laneId == null || laneId.isBlank()) {
+            throw new SQLException("Toll transaction details are incomplete.");
+        }
+
+        String query = "INSERT INTO transactions "
+                + "(tx_type, wallet_id, amount_paise, balance_after_paise, status, "
+                + "passage_id, tag_id, plaza_id, lane_id, message) "
+                + "VALUES ('TOLL', ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement preparedStatement =
+                     connection.prepareStatement(query, Statement.RETURN_GENERATED_KEYS)) {
+            preparedStatement.setLong(1, walletDatabaseId);
+            preparedStatement.setLong(2, amountPaise);
+            preparedStatement.setLong(3, balanceAfterPaise);
+            preparedStatement.setString(4, status.name());
+            preparedStatement.setString(5, passageId);
+            preparedStatement.setLong(6, tagDatabaseId);
+            preparedStatement.setLong(7, plazaDatabaseId);
+            preparedStatement.setString(8, laneId);
+            preparedStatement.setString(9, message);
+            int rowsAffected = preparedStatement.executeUpdate();
+            if (rowsAffected != 1) {
+                throw new SQLException("Could not save the toll transaction.");
+            }
+
+            try (ResultSet resultSet = preparedStatement.getGeneratedKeys()) {
+                if (!resultSet.next()) {
+                    throw new SQLException("No transaction ID returned.");
+                }
+                return new TollTransaction(
+                        "TOLL-" + resultSet.getLong(1),
+                        walletId.trim().toUpperCase(Locale.ROOT),
+                        amountPaise,
+                        balanceAfterPaise,
+                        status,
+                        passageId,
+                        tagId.trim().toUpperCase(Locale.ROOT),
+                        plazaId.trim(),
+                        laneId,
+                        message);
+            }
+        }
+    }
+
     public RechargeTransaction insertRecharge(
             Connection connection,
             String walletId,
@@ -77,7 +138,9 @@ public class TransactionDAO {
     }
 
     private Transaction readTransaction(ResultSet resultSet) throws SQLException {
-        String transactionId = "TXN-" + resultSet.getLong("transaction_id");
+        String type = resultSet.getString("tx_type");
+        String transactionId = ("TOLL".equals(type) ? "TOLL-" : "TXN-")
+                + resultSet.getLong("transaction_id");
         String walletId = "WAL-" + resultSet.getLong("wallet_id");
         long amount = resultSet.getLong("amount_paise");
         long balanceAfter = resultSet.getLong("balance_after_paise");
@@ -88,7 +151,6 @@ public class TransactionDAO {
             throw new SQLException("Unknown transaction status.", e);
         }
 
-        String type = resultSet.getString("tx_type");
         if ("RECHARGE".equals(type)) {
             return new RechargeTransaction(
                     transactionId, walletId, amount, balanceAfter, status.name());
@@ -127,4 +189,20 @@ public class TransactionDAO {
             return 0;
         }
     }
+
+    private long prefixedDatabaseId(String value, String prefix) {
+        if (value == null) {
+            return 0;
+        }
+        String normalized = value.trim().toUpperCase(Locale.ROOT);
+        if (!normalized.matches(prefix + "[1-9][0-9]{0,18}")) {
+            return 0;
+        }
+        try {
+            return Long.parseLong(normalized.substring(prefix.length()));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
 }
