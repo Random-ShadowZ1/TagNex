@@ -47,7 +47,7 @@ public class TagNexApplication {
         PlazaService plazas = new PlazaService(store);
         TollRateService rates = new TollRateService(store, plazas);
         PaymentProcessor payments = new TollPaymentService(store, tags, vehicles, wallets, plazas, rates);
-        ReportService reports = new ReportService(store, vehicles, tags, plazas);
+        ReportService reports = new ReportService();
         CSVImportService csvImport = new CSVImportService(rates);
         TollRateMenu tollRateMenu = new TollRateMenu(scanner, rates, csvImport);
         InputReader input = new InputReader(scanner);

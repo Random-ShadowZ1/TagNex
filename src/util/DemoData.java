@@ -18,8 +18,8 @@ import storage.InMemoryStore;
 /**
  * Demo data has intentionally been disabled.
  *
- * TagNex now starts with a clean in-memory store.
- * This prevents demo transactions from mixing with the user's real test data.
+ * TagNex Phase 2 persists all records in MySQL via JDBC.
+ * This prevents demo transactions from mixing with real test data.
  */
 public final class DemoData {
 
