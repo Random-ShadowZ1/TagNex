@@ -1,9 +1,14 @@
 package service;
+
 import model.Money;
+import model.TollRate;
+
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 public class CSVImportService {
@@ -14,10 +19,10 @@ public class CSVImportService {
         this.tollRateService = tollRateService;
     }
 
-    // Import toll rates from CSV file
+    // Import toll rates atomically from CSV file (all-or-nothing)
     public int importRates(String filePath) throws IOException {
 
-        int importedCount = 0;
+        List<TollRate> parsedRates = new ArrayList<>();
         int lineNumber = 0;
 
         try (BufferedReader reader =
@@ -54,16 +59,9 @@ public class CSVImportService {
                 String amount = values[2].trim();
 
                 try {
+                    tollRateService.requirePlazaExists(plazaId);
                     long amountPaise = Money.parse(amount);
-
-                    tollRateService.set(
-                            plazaId,
-                            category,
-                            amountPaise
-                    );
-
-                    importedCount++;
-
+                    parsedRates.add(new TollRate(plazaId, category, amountPaise));
                 } catch (RuntimeException e) {
                     throw new IOException(
                             "Invalid data at CSV line " + lineNumber
@@ -72,6 +70,13 @@ public class CSVImportService {
             }
         }
 
-        return importedCount;
+        try {
+            tollRateService.setAll(parsedRates);
+        } catch (RuntimeException e) {
+            throw new IOException(
+                    "CSV import failed and was rolled back: " + e.getMessage(), e);
+        }
+
+        return parsedRates.size();
     }
 }

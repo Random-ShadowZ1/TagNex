@@ -45,6 +45,61 @@ public class TollRateService {
         }
     }
 
+    // Validate that a plaza exists in configuration
+    public void requirePlazaExists(String plazaId) {
+        if (plazas.find(plazaId) == null) {
+            throw new IllegalArgumentException("Plaza not found");
+        }
+    }
+
+    // Atomically add or update multiple toll rates in a single transaction
+    public void setAll(List<TollRate> rates) {
+        if (rates == null || rates.isEmpty()) {
+            return;
+        }
+
+        for (TollRate rate : rates) {
+            if (rate == null) {
+                throw new IllegalArgumentException("Toll rate cannot be null.");
+            }
+            requirePlazaExists(rate.getPlazaId());
+        }
+
+        try (Connection connection = DBConnection.getConnection()) {
+            boolean originalAutoCommit = connection.getAutoCommit();
+            try {
+                connection.setAutoCommit(false);
+
+                for (TollRate rate : rates) {
+                    tollRateDAO.saveOrUpdate(connection, rate);
+                }
+
+                connection.commit();
+
+                // Synchronize in-memory store only after database commit succeeds
+                for (TollRate rate : rates) {
+                    store.setRate(rate);
+                }
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                if (e instanceof RuntimeException runtimeException) {
+                    throw runtimeException;
+                }
+                throw new IllegalStateException(
+                        "Could not import toll rates.", e);
+            } finally {
+                connection.setAutoCommit(originalAutoCommit);
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(
+                    "Could not import toll rates.", e);
+        }
+    }
+
     // Calculate toll amount for a vehicle
     public long calculate(String plazaId, Vehicle vehicle) {
 
