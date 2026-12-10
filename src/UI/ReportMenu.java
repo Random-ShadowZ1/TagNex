@@ -7,6 +7,7 @@ import model.Tag;
 import model.TollTransaction;
 import model.Transaction;
 import model.Vehicle;
+import service.AnalyticsService;
 import service.ReportService;
 import service.ReceiptExportService;
 import service.TagService;
@@ -26,6 +27,7 @@ public class ReportMenu {
     private final TagService tags;
     private final VehicleService vehicles;
     private final ReceiptExportService receiptExporter;
+    private final AnalyticsMenu analyticsMenu;
 
     public ReportMenu(InputReader input, ReportService reports,
                       WalletService wallets, TagService tags,
@@ -37,6 +39,7 @@ public class ReportMenu {
         this.tags = tags;
         this.vehicles = vehicles;
         this.receiptExporter = new ReceiptExportService();
+        this.analyticsMenu = new AnalyticsMenu(input, new AnalyticsService());
     }
 
     public void run() {
@@ -50,9 +53,10 @@ public class ReportMenu {
             System.out.println("3. Category collections");
             System.out.println("4. Wallet history");
             System.out.println("5. Toll history");
-            System.out.println("6. Low-balance wallets");
-            System.out.println("7. Search by Transaction ID");
-            System.out.println("8. Search by Passage ID");
+            System.out.println("6. Advanced Analytics");
+            System.out.println("7. Low-balance wallets");
+            System.out.println("8. Search by Transaction ID");
+            System.out.println("9. Search by Passage ID");
             System.out.println("0. Back");
 
             int choice = input.readInt("Enter your choice: ");
@@ -63,9 +67,10 @@ public class ReportMenu {
                 case 3 -> showCategoryCollections();
                 case 4 -> showWalletHistory();
                 case 5 -> showTollHistory();
-                case 6 -> showLowBalanceWallets();
-                case 7 -> searchByTransactionId();
-                case 8 -> searchByPassageId();
+                case 6 -> analyticsMenu.run();
+                case 7 -> showLowBalanceWallets();
+                case 8 -> searchByTransactionId();
+                case 9 -> searchByPassageId();
                 case 0 -> {
                     return;
                 }

@@ -125,6 +125,27 @@ public class ReportDAO {
     }
 
     /**
+     * Maps tag display ID (e.g. TAG-101) to [registrationNumber, category] in one query.
+     */
+    public Map<String, String[]> getTagVehicleMap(Connection connection) throws SQLException {
+        Map<String, String[]> map = new TreeMap<>();
+        String query = "SELECT tg.tag_id, v.registration_number, v.category "
+                + "FROM tags tg JOIN vehicles v ON tg.registration_number = v.registration_number";
+
+        try (PreparedStatement ps = connection.prepareStatement(query);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String tagId = "TAG-" + rs.getLong("tag_id");
+                map.put(tagId, new String[]{
+                        rs.getString("registration_number"),
+                        rs.getString("category")
+                });
+            }
+        }
+        return map;
+    }
+
+    /**
      * Filtered toll history by optional plazaId, vehicle category, and status.
      * Blank or null filters match all values.
      */
