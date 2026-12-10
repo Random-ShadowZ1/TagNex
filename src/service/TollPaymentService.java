@@ -48,18 +48,6 @@ public class TollPaymentService implements PaymentProcessor {
             throw new IllegalArgumentException("Toll request cannot be null");
         }
 
-        // Existing in-memory replay behavior remains unchanged.
-        TollTransaction previous = findPassage(request.getPassageId());
-        if (previous != null) {
-            boolean sameRequest = previous.getTagId().equals(request.getTagId())
-                    && previous.getPlazaId().equals(request.getPlazaId())
-                    && previous.getLaneId().equals(request.getLaneId());
-            if (!sameRequest) {
-                throw new IllegalArgumentException("Passage ID already used with different request details");
-            }
-            return new TollReceipt(previous, true);
-        }
-
         Tag tag = tags.find(request.getTagId());
         if (tag.getStatus() != TagStatus.ACTIVE) {
             throw new TagInactiveException("FASTag is blocked or inactive");
@@ -94,6 +82,12 @@ public class TollPaymentService implements PaymentProcessor {
                     throw new IllegalArgumentException("Wallet linked to FASTag not found");
                 }
 
+                TollReceipt existingReceipt = replayIfPresent(connection, request);
+                if (existingReceipt != null) {
+                    connection.rollback();
+                    return existingReceipt;
+                }
+
                 if (wallet.getBalance() < amountPaise) {
                     TollTransaction failedTransaction = transactions.insertToll(
                             connection,
@@ -108,7 +102,7 @@ public class TollPaymentService implements PaymentProcessor {
                             request.getLaneId(),
                             "Insufficient wallet balance");
                     connection.commit();
-                    store.addTransaction(failedTransaction);
+                    addTransactionOnce(failedTransaction);
                     return new TollReceipt(failedTransaction);
                 }
 
@@ -127,9 +121,22 @@ public class TollPaymentService implements PaymentProcessor {
                         request.getLaneId(),
                         "Toll payment successful");
                 connection.commit();
-                store.addTransaction(transaction);
+                addTransactionOnce(transaction);
                 return new TollReceipt(transaction);
-            } catch (SQLException | RuntimeException e) {
+            } catch (SQLException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                if (e.getErrorCode() == 1062) {
+                    TollReceipt replay = replayIfPresent(connection, request);
+                    if (replay != null) {
+                        return replay;
+                    }
+                }
+                throw e;
+            } catch (RuntimeException e) {
                 try {
                     connection.rollback();
                 } catch (SQLException rollbackError) {
@@ -144,13 +151,48 @@ public class TollPaymentService implements PaymentProcessor {
         }
     }
 
-    private TollTransaction findPassage(String passageId) {
-        for (model.Transaction transaction : store.getTransactions()) {
-            if (transaction instanceof TollTransaction tollTransaction
-                    && tollTransaction.getPassageId().equals(passageId)) {
-                return tollTransaction;
-            }
+    private TollReceipt replayIfPresent(Connection connection, TollRequest request) throws SQLException {
+        TollTransaction previous = transactions.findTollByPassageId(connection, request.getPassageId());
+        if (previous == null) {
+            return null;
         }
-        return null;
+        long storedPlazaId;
+        try {
+            storedPlazaId = Long.parseLong(previous.getPlazaId());
+        } catch (NumberFormatException e) {
+            storedPlazaId = 0;
+        }
+        boolean sameRequest = previous.getTagId().equals(request.getTagId())
+                && storedPlazaId == plazas.databaseId(request.getPlazaId())
+                && previous.getLaneId().equals(request.getLaneId());
+        if (!sameRequest) {
+            throw new IllegalArgumentException("Passage ID already used with different request details");
+        }
+        TollTransaction replay = new TollTransaction(
+                previous.getTransactionId(),
+                previous.getWalletId(),
+                previous.getAmount(),
+                previous.getBalanceAfter(),
+                TransactionStatus.valueOf(previous.getStatus()),
+                previous.getPassageId(),
+                previous.getTagId(),
+                request.getPlazaId(),
+                previous.getLaneId(),
+                previous.getMessage());
+        addTransactionOnce(replay);
+        return new TollReceipt(replay, true);
     }
+
+    private void addTransactionOnce(TollTransaction transaction) {
+        synchronized (store) {
+            for (model.Transaction existing : store.getTransactions()) {
+                if (existing instanceof TollTransaction toll
+                        && toll.getPassageId().equals(transaction.getPassageId())) {
+                    return;
+                }
+            }
+            store.addTransaction(transaction);
+        }
+    }
+
 }

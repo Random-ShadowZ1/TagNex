@@ -137,6 +137,26 @@ public class TransactionDAO {
         return transactions;
     }
 
+    public TollTransaction findTollByPassageId(Connection connection, String passageId) throws SQLException {
+        if (passageId == null || passageId.isBlank()) {
+            return null;
+        }
+
+        String query = "SELECT transaction_id, tx_type, wallet_id, amount_paise, balance_after_paise, "
+                + "status, passage_id, tag_id, plaza_id, lane_id, message FROM transactions "
+                + "WHERE tx_type = 'TOLL' AND passage_id = ?";
+        try (PreparedStatement preparedStatement = connection.prepareStatement(query)) {
+            preparedStatement.setString(1, passageId);
+            try (ResultSet resultSet = preparedStatement.executeQuery()) {
+                if (resultSet.next()) {
+                    Transaction transaction = readTransaction(resultSet);
+                    return (TollTransaction) transaction;
+                }
+                return null;
+            }
+        }
+    }
+
     private Transaction readTransaction(ResultSet resultSet) throws SQLException {
         String type = resultSet.getString("tx_type");
         String transactionId = ("TOLL".equals(type) ? "TOLL-" : "TXN-")

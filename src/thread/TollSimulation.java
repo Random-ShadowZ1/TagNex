@@ -8,6 +8,7 @@ import service.PaymentProcessor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -62,27 +63,42 @@ public class TollSimulation {
      * They must NOT create another debit.
      */
     public void runDuplicatePassage(TollRequest request, int threadCount) throws InterruptedException {
-        Thread[] threads = new Thread[threadCount];
-        TollTask[] tasks = new TollTask[threadCount];
-
-        for (int i = 0; i < threadCount; i++) {
-            tasks[i] = new TollTask(processor, request);
-            threads[i] = new Thread(tasks[i]);
-            threads[i].start();
-        }
-
-        for (Thread thread : threads) {
-            thread.join();
-        }
-
         System.out.println("\n===== DUPLICATE PASSAGE RESULTS =====");
+        if (request == null) {
+            throw new IllegalArgumentException("Passage request cannot be null.");
+        }
+        if (threadCount != 5) {
+            throw new IllegalArgumentException("Duplicate passage simulation uses exactly 5 workers.");
+        }
 
-        for (int i = 0; i < tasks.length; i++) {
-            if (tasks[i].getFailure() != null) {
-                System.out.println("Task " + (i + 1) + " failed: " + tasks[i].getFailure().getMessage());
-            } else {
-                printReceipt("Task " + (i + 1), tasks[i].getReceipt());
+        ExecutorService executor = Executors.newFixedThreadPool(5);
+        CountDownLatch ready = new CountDownLatch(5);
+        CountDownLatch start = new CountDownLatch(1);
+        try {
+            List<Future<TollReceipt>> results = new ArrayList<>();
+            for (int i = 0; i < 5; i++) {
+                Callable<TollReceipt> task = () -> {
+                    ready.countDown();
+                    start.await();
+                    return processor.process(request);
+                };
+                results.add(executor.submit(task));
             }
+
+            ready.await();
+            start.countDown();
+            for (int i = 0; i < results.size(); i++) {
+                try {
+                    printReceipt("Task " + (i + 1), results.get(i).get());
+                } catch (ExecutionException e) {
+                    Throwable cause = e.getCause();
+                    String message = cause == null ? e.getMessage() : cause.getMessage();
+                    System.out.println("Task " + (i + 1) + " failed: " + message);
+                }
+            }
+        } finally {
+            start.countDown();
+            executor.shutdown();
         }
     }
 
