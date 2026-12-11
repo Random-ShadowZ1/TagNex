@@ -7,16 +7,30 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public class CSVImportService {
 
+    private static final DateTimeFormatter TIMESTAMP_FORMAT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
     private final TollRateService tollRateService;
+    private LocalDateTime lastImportTime;
 
     public CSVImportService(TollRateService tollRateService) {
         this.tollRateService = tollRateService;
+    }
+
+    public LocalDateTime getLastImportTime() {
+        return lastImportTime;
+    }
+
+    public String getFormattedLastImportTime() {
+        return lastImportTime == null ? "N/A" : lastImportTime.format(TIMESTAMP_FORMAT);
     }
 
     // Import toll rates atomically from CSV file (all-or-nothing)
@@ -72,6 +86,7 @@ public class CSVImportService {
 
         try {
             tollRateService.setAll(parsedRates);
+            this.lastImportTime = LocalDateTime.now();
         } catch (RuntimeException e) {
             throw new IOException(
                     "CSV import failed and was rolled back: " + e.getMessage(), e);

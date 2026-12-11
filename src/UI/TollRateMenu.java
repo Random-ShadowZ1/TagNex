@@ -111,6 +111,7 @@ public class TollRateMenu {
             int count = csvImportService.importRates(filePath);
 
             System.out.println(count + " toll rate(s) imported successfully.");
+            System.out.println("Imported at: " + csvImportService.getFormattedLastImportTime());
 
         } catch (IOException ex) {
             System.out.println("CSV Import Error: " + ex.getMessage());
