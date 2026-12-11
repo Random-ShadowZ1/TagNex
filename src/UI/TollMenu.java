@@ -8,6 +8,7 @@ import model.TollRate;
 import model.TollReceipt;
 import model.TollRequest;
 import model.TollTransaction;
+import model.TagStatus;
 import model.Vehicle;
 import service.PaymentProcessor;
 import service.PlazaService;
@@ -17,6 +18,10 @@ import service.VehicleService;
 import util.IdGenerator;
 import util.InputReader;
 import thread.TollSimulation;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 public class TollMenu {
 
@@ -80,12 +85,14 @@ public class TollMenu {
             System.out.println("\n========== TRAFFIC SIMULATION ==========");
             System.out.println("1. Concurrent distinct passages");
             System.out.println("2. Concurrent duplicate passage");
+            System.out.println("3. Bulk traffic simulation");
             System.out.println("0. Back");
             int choice = input.readInt("Enter choice: ");
             try {
                 switch (choice) {
                     case 1 -> runDistinctSimulation();
                     case 2 -> runDuplicateSimulation();
+                    case 3 -> runBulkSimulation();
                     case 0 -> { return; }
                     default -> System.out.println("Invalid choice. Try again.");
                 }
@@ -225,6 +232,59 @@ public class TollMenu {
         }
 
         simulation.runDuplicatePassage(request, threadCount);
+    }
+
+    private void runBulkSimulation() throws InterruptedException {
+        int requestCount = readPositiveInteger("Enter total number of toll requests: ");
+        int workerCount = readPositiveInteger("Enter number of worker threads: ");
+
+        List<Tag> activeTags = new ArrayList<>();
+        for (Tag tag : tags.list()) {
+            if (tag.getStatus() == TagStatus.ACTIVE) {
+                activeTags.add(tag);
+            }
+        }
+        List<TollPlaza> configuredPlazas = plazas.list();
+        if (activeTags.isEmpty()) {
+            throw new IllegalStateException("No active FASTags are available for simulation.");
+        }
+        if (configuredPlazas.isEmpty()) {
+            throw new IllegalStateException("No toll plazas are configured.");
+        }
+
+        TollRequest[] requests = new TollRequest[requestCount];
+        Set<String> passageIds = new HashSet<>();
+        for (int i = 0; i < requestCount; i++) {
+            Tag tag = activeTags.get(i % activeTags.size());
+            Vehicle vehicle = vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
+            if (vehicle == null) {
+                throw new IllegalStateException("Vehicle linked to FASTag was not found.");
+            }
+
+            TollPlaza plaza = configuredPlazas.get(i % configuredPlazas.size());
+            TollLane lane = plazas.findLaneForCategory(plaza.getPlazaId(), vehicle.getCategory());
+            if (lane == null) {
+                throw new IllegalStateException("No lane is configured for " + vehicle.getCategory() + ".");
+            }
+
+            String passageId;
+            do {
+                passageId = IdGenerator.nextPassageId();
+            } while (!passageIds.add(passageId));
+            requests[i] = new TollRequest(passageId, tag.getTagId(), plaza.getPlazaId(), lane.getLaneId());
+        }
+
+        simulation.runBulkSimulation(requests, workerCount);
+    }
+
+    private int readPositiveInteger(String prompt) {
+        while (true) {
+            int value = input.readInt(prompt);
+            if (value > 0) {
+                return value;
+            }
+            System.out.println("Enter a positive integer.");
+        }
     }
 
     private TollRequest buildGeneratedRequest() {

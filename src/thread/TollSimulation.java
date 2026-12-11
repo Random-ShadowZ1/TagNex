@@ -6,7 +6,10 @@ import model.TollRequest;
 import model.TollTransaction;
 import service.PaymentProcessor;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
@@ -99,6 +102,79 @@ public class TollSimulation {
         } finally {
             start.countDown();
             executor.shutdown();
+        }
+    }
+
+    public void runBulkSimulation(TollRequest[] requests, int workerCount) throws InterruptedException {
+        if (requests == null || requests.length == 0) {
+            throw new IllegalArgumentException("At least one toll request is required.");
+        }
+        if (workerCount <= 0) {
+            throw new IllegalArgumentException("Worker count must be positive.");
+        }
+
+        Set<String> passageIds = new HashSet<>();
+        for (TollRequest request : requests) {
+            if (request == null || !passageIds.add(request.getPassageId())) {
+                throw new IllegalArgumentException("Bulk requests must have unique passage IDs.");
+            }
+        }
+
+        System.out.println("\n===== BULK TRAFFIC SIMULATION =====");
+        long startTime = System.nanoTime();
+        int successfulPayments = 0;
+        int failedPayments = 0;
+        int duplicatePassages = 0;
+        long totalRevenuePaise = 0;
+        ExecutorService executor = Executors.newFixedThreadPool(workerCount);
+        try {
+            List<Future<TollReceipt>> results = new ArrayList<>();
+            for (TollRequest request : requests) {
+                Callable<TollReceipt> task = () -> processor.process(request);
+                results.add(executor.submit(task));
+            }
+
+            for (int i = 0; i < results.size(); i++) {
+                try {
+                    TollReceipt receipt = results.get(i).get();
+                    printReceipt("Request " + (i + 1), receipt);
+                    if (receipt == null) {
+                        failedPayments++;
+                    } else if (receipt.isReplay()) {
+                        duplicatePassages++;
+                    } else if ("SUCCESS".equals(receipt.getTransaction().getStatus())) {
+                        successfulPayments++;
+                        totalRevenuePaise += receipt.getTransaction().getAmount();
+                    } else {
+                        failedPayments++;
+                    }
+                } catch (ExecutionException e) {
+                    failedPayments++;
+                    Throwable cause = e.getCause();
+                    String message = cause == null ? e.getMessage() : cause.getMessage();
+                    System.out.println("Request " + (i + 1) + " failed: " + message);
+                }
+            }
+
+            long elapsedMillis = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startTime);
+            System.out.println("\n===== BULK SIMULATION SUMMARY =====");
+            System.out.println("Total requests: " + requests.length);
+            System.out.println("Successful payments: " + successfulPayments);
+            System.out.println("Failed payments: " + failedPayments);
+            System.out.println("Duplicate/replays: " + duplicatePassages);
+            System.out.println("Total revenue: " + Money.format(totalRevenuePaise));
+            System.out.println("Total execution time: " + elapsedMillis + " ms");
+        } finally {
+            executor.shutdown();
+            try {
+                if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
+                    executor.shutdownNow();
+                }
+            } catch (InterruptedException e) {
+                executor.shutdownNow();
+                Thread.currentThread().interrupt();
+                throw e;
+            }
         }
     }
 
