@@ -6,6 +6,7 @@ import dao.TransactionDAO;
 import database.DBConnection;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import model.TollTransaction;
@@ -68,6 +69,22 @@ public class ReportService {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not retrieve toll history. Check MySQL.", e);
         }
+    }
+
+    // 5.7 Date-wise Reports (inclusive start, exclusive next-day boundary)
+    public List<TollTransaction> tollsByDateRange(LocalDate startDate, LocalDate endDate) {
+        try (Connection connection = DBConnection.getConnection()) {
+            return reportDAO.findTollsByDateRange(connection, startDate, endDate);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not retrieve date-wise report. Check MySQL.", e);
+        }
+    }
+
+    public long collectionForRange(List<TollTransaction> tolls) {
+        return tolls.stream()
+                .filter(t -> "SUCCESS".equalsIgnoreCase(t.getStatus()))
+                .mapToLong(TollTransaction::getAmount)
+                .sum();
     }
 
     public TollTransaction findTollByTransactionId(String transactionId) {

@@ -4,6 +4,8 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -119,6 +121,36 @@ public class ReportDAO {
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
                 result.add(readTollTransaction(rs));
+            }
+        }
+        return result;
+    }
+
+    /**
+     * Date-wise toll query using inclusive start and exclusive next-day boundary:
+     * created_at >= startDate 00:00:00 AND created_at < (endDate + 1 day) 00:00:00
+     */
+    public List<TollTransaction> findTollsByDateRange(
+            Connection connection, LocalDate startDate, LocalDate endDate) throws SQLException {
+        if (startDate == null || endDate == null || endDate.isBefore(startDate)) {
+            throw new IllegalArgumentException("Invalid date range.");
+        }
+
+        Timestamp startTs = Timestamp.valueOf(startDate.atStartOfDay());
+        Timestamp endExclusiveTs = Timestamp.valueOf(endDate.plusDays(1).atStartOfDay());
+
+        String query = "SELECT * FROM transactions "
+                + "WHERE tx_type = 'TOLL' AND created_at >= ? AND created_at < ? "
+                + "ORDER BY created_at DESC, transaction_id DESC";
+
+        List<TollTransaction> result = new ArrayList<>();
+        try (PreparedStatement ps = connection.prepareStatement(query)) {
+            ps.setTimestamp(1, startTs);
+            ps.setTimestamp(2, endExclusiveTs);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    result.add(readTollTransaction(rs));
+                }
             }
         }
         return result;

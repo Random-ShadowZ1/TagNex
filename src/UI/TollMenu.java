@@ -543,26 +543,7 @@ public class TollMenu {
     }
 
     private void receiptShortcut() {
-        TollTransaction toll = findExistingTollTransaction();
-        if (toll == null) {
-            return;
-        }
-
-        if (!"SUCCESS".equalsIgnoreCase(toll.getStatus())) {
-            System.out.println("Receipt export is available only for successful payments.");
-            return;
-        }
-
-        Vehicle vehicle = findVehicleForTag(toll.getTagId());
-
-        String registration = vehicle == null ? "N/A" : vehicle.getRegistrationNumber();
-        String category = vehicle == null ? "N/A" : vehicle.getCategory();
-
-        // Reuses ReceiptExportService without calling PaymentProcessor.process().
-        Path receiptPath = receiptExporter.export(toll, registration, category);
-        System.out.println("\nReceipt exported successfully!");
-        System.out.println("Saved at: " + receiptPath.toAbsolutePath());
-        System.out.println("This was an existing transaction. No new payment was processed.");
+        new service.ReceiptService(reports, tags, vehicles).openReceiptView(input);
     }
 
     private TollTransaction findExistingTollTransaction() {

@@ -8,6 +8,7 @@ import model.TollTransaction;
 import model.Transaction;
 import model.Vehicle;
 import service.AnalyticsService;
+import service.ReceiptService;
 import service.ReportService;
 import service.ReceiptExportService;
 import service.TagService;
@@ -16,6 +17,8 @@ import service.WalletService;
 import util.InputReader;
 
 import java.nio.file.Path;
+import java.time.LocalDate;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
 
@@ -28,6 +31,7 @@ public class ReportMenu {
     private final VehicleService vehicles;
     private final ReceiptExportService receiptExporter;
     private final AnalyticsMenu analyticsMenu;
+    private final ReceiptService receiptService;
 
     public ReportMenu(InputReader input, ReportService reports,
                       WalletService wallets, TagService tags,
@@ -40,6 +44,7 @@ public class ReportMenu {
         this.vehicles = vehicles;
         this.receiptExporter = new ReceiptExportService();
         this.analyticsMenu = new AnalyticsMenu(input, new AnalyticsService());
+        this.receiptService = new ReceiptService(reports, tags, vehicles);
     }
 
     public void run() {
@@ -54,9 +59,11 @@ public class ReportMenu {
             System.out.println("4. Wallet history");
             System.out.println("5. Toll history");
             System.out.println("6. Advanced Analytics");
-            System.out.println("7. Low-balance wallets");
-            System.out.println("8. Search by Transaction ID");
-            System.out.println("9. Search by Passage ID");
+            System.out.println("7. Date-wise Reports");
+            System.out.println("8. Generate Digital Receipt");
+            System.out.println("9. Low-balance wallets");
+            System.out.println("10. Search by Transaction ID");
+            System.out.println("11. Search by Passage ID");
             System.out.println("0. Back");
 
             int choice = input.readInt("Enter your choice: ");
@@ -68,9 +75,11 @@ public class ReportMenu {
                 case 4 -> showWalletHistory();
                 case 5 -> showTollHistory();
                 case 6 -> analyticsMenu.run();
-                case 7 -> showLowBalanceWallets();
-                case 8 -> searchByTransactionId();
-                case 9 -> searchByPassageId();
+                case 7 -> showDateWiseReports();
+                case 8 -> receiptService.openReceiptView(input);
+                case 9 -> showLowBalanceWallets();
+                case 10 -> searchByTransactionId();
+                case 11 -> searchByPassageId();
                 case 0 -> {
                     return;
                 }
@@ -304,6 +313,71 @@ public class ReportMenu {
         } catch (RuntimeException e) {
             System.out.println(
                     "Receipt export failed: " + e.getMessage());
+        }
+    }
+
+    private void showDateWiseReports() {
+        while (true) {
+            System.out.println("\n===== DATE-WISE REPORTS =====");
+            System.out.println("1. Today's Collection");
+            System.out.println("2. Last 7 Days Collection");
+            System.out.println("3. Monthly Collection");
+            System.out.println("4. Custom Date Range");
+            System.out.println("0. Back");
+
+            int choice = input.readInt("Enter your choice: ");
+            LocalDate today = LocalDate.now();
+            LocalDate start;
+            LocalDate end;
+
+            switch (choice) {
+                case 1 -> {
+                    start = today;
+                    end = today;
+                }
+                case 2 -> {
+                    start = today.minusDays(6);
+                    end = today;
+                }
+                case 3 -> {
+                    start = today.withDayOfMonth(1);
+                    end = today;
+                }
+                case 4 -> {
+                    try {
+                        start = LocalDate.parse(input.readRequiredLine("Enter start date (YYYY-MM-DD): "));
+                        end = LocalDate.parse(input.readRequiredLine("Enter end date (YYYY-MM-DD): "));
+                    } catch (DateTimeParseException e) {
+                        System.out.println("Invalid date format. Use YYYY-MM-DD.");
+                        continue;
+                    }
+                }
+                case 0 -> { return; }
+                default -> {
+                    System.out.println("Invalid choice. Try again.");
+                    continue;
+                }
+            }
+
+            try {
+                List<TollTransaction> tolls = reports.tollsByDateRange(start, end);
+                long totalCollection = reports.collectionForRange(tolls);
+                long successCount = tolls.stream()
+                        .filter(t -> "SUCCESS".equalsIgnoreCase(t.getStatus())).count();
+                long failedCount = tolls.stream()
+                        .filter(t -> "FAILED".equalsIgnoreCase(t.getStatus())).count();
+
+                System.out.println("\n===== REPORT: " + start + " to " + end + " =====");
+                System.out.println("Successful tolls: " + successCount);
+                System.out.println("Failed tolls (excluded): " + failedCount);
+                System.out.println("Total Collection: " + Money.format(totalCollection));
+
+                for (TollTransaction toll : tolls) {
+                    printTollTransaction(toll);
+                }
+            } catch (Exception e) {
+                System.out.println("Error: " + e.getMessage());
+            }
         }
     }
 
