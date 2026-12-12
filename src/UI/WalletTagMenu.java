@@ -6,9 +6,12 @@ import java.util.Scanner;
 import model.Money;
 import model.Owner;
 import model.Role;
+import model.RechargeTransaction;
 import service.OwnerService;
 import model.Tag;
 import model.TagStatus;
+import model.TollTransaction;
+import model.Transaction;
 import model.Wallet;
 import service.TagService;
 import service.WalletService;
@@ -177,10 +180,26 @@ public class WalletTagMenu {
                     String walletId = scanner.nextLine().trim();
 
                     try {
+                        List<Transaction> history = walletService.history(walletId);
                         Wallet wallet = walletService.find(walletId);
                         System.out.println("\n===== WALLET HISTORY =====");
                         System.out.println("Wallet ID: " + wallet.getWalletId());
                         System.out.println("Current Balance: " + Money.format(wallet.getBalance()));
+                        if (history.isEmpty()) {
+                            System.out.println("No transaction history found for this wallet.");
+                        } else {
+                            for (Transaction transaction : history) {
+                                String type = transaction instanceof RechargeTransaction
+                                        ? "RECHARGE"
+                                        : transaction instanceof TollTransaction ? "TOLL" : "TRANSACTION";
+                                System.out.println("----------------------------------");
+                                System.out.println("Transaction ID: " + transaction.getTransactionId());
+                                System.out.println("Type: " + type);
+                                System.out.println("Amount: " + Money.format(transaction.getAmount()));
+                                System.out.println("Status: " + transaction.getStatus());
+                                System.out.println("Timestamp: " + transaction.getTimestamp());
+                            }
+                        }
                     } catch (Exception ex) {
                         System.out.println("Error: " + ex.getMessage());
                     }
