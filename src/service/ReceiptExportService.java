@@ -3,16 +3,16 @@ package service;
 
 import model.Money;
 import model.TollTransaction;
+import util.ReceiptFileWriter;
 
-import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 public class ReceiptExportService {
 
     private static final Path RECEIPT_FOLDER =
             Path.of("output", "receipts");
+
+    private final ReceiptFileWriter fileWriter = new ReceiptFileWriter();
 
     public Path export(
             TollTransaction transaction,
@@ -86,20 +86,6 @@ public class ReceiptExportService {
         content.append("        Thank you for using TagNex!      \n");
         content.append("========================================\n");
 
-        try {
-            Files.createDirectories(RECEIPT_FOLDER);
-
-            Files.writeString(
-                    receiptFile,
-                    content.toString(),
-                    StandardCharsets.UTF_8
-            );
-
-            return receiptFile;
-
-        } catch (IOException e) {
-            throw new IllegalStateException(
-                    "Could not export receipt: " + e.getMessage(), e);
-        }
+        return fileWriter.write(receiptFile, content.toString());
     }
 }
