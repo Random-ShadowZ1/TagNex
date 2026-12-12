@@ -137,6 +137,20 @@ public class TransactionDAO {
         return transactions;
     }
 
+    public List<TollTransaction> findAllTolls(Connection connection) throws SQLException {
+        List<TollTransaction> transactions = new ArrayList<>();
+        String query = "SELECT transaction_id, tx_type, wallet_id, amount_paise, balance_after_paise, "
+                + "status, passage_id, tag_id, plaza_id, lane_id, message FROM transactions "
+                + "WHERE tx_type = 'TOLL' ORDER BY created_at DESC, transaction_id DESC";
+        try (PreparedStatement preparedStatement = connection.prepareStatement(query);
+             ResultSet resultSet = preparedStatement.executeQuery()) {
+            while (resultSet.next()) {
+                transactions.add((TollTransaction) readTransaction(resultSet));
+            }
+        }
+        return transactions;
+    }
+
     public TollTransaction findTollByPassageId(Connection connection, String passageId) throws SQLException {
         if (passageId == null || passageId.isBlank()) {
             return null;
