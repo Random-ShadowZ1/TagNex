@@ -84,7 +84,7 @@ public class TollMenu {
         while (true) {
             System.out.println("\n========== TRAFFIC SIMULATION ==========");
             System.out.println("1. Concurrent distinct passages");
-            System.out.println("2. Concurrent duplicate passage");
+            System.out.println("2. Concurrent duplicate passage (5 workers)");
             System.out.println("3. Bulk traffic simulation");
             System.out.println("0. Back");
             int choice = input.readInt("Enter choice: ");
@@ -222,16 +222,10 @@ public class TollMenu {
     }
 
     private void runDuplicateSimulation() throws InterruptedException {
+        System.out.println("Duplicate passage simulation uses exactly 5 workers.");
         System.out.println("\nEnter details for one vehicle.");
         TollRequest request = buildGeneratedRequest();
-
-        int threadCount = input.readInt("Enter number of threads: ");
-        if (threadCount <= 1) {
-            System.out.println("Enter at least 2 threads.");
-            return;
-        }
-
-        simulation.runDuplicatePassage(request, threadCount);
+        simulation.runDuplicatePassage(request, 5);
     }
 
     private void runBulkSimulation() throws InterruptedException {
