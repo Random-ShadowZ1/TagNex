@@ -25,6 +25,83 @@ public class PlazaService {
 
     public PlazaService(InMemoryStore store) {
         this.store = store;
+        loadFromDatabase();
+    }
+
+    private void loadFromDatabase() {
+        Map<Long, String> displayIds = new LinkedHashMap<>();
+        Map<Long, String> names = new LinkedHashMap<>();
+
+        try (Connection connection = DBConnection.getConnection()) {
+            String plazaQuery = "SELECT plaza_id, name FROM toll_plazas ORDER BY plaza_id";
+            try (PreparedStatement statement = connection.prepareStatement(plazaQuery);
+                 ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    long databaseId = resultSet.getLong("plaza_id");
+                    names.put(databaseId, resultSet.getString("name"));
+                }
+            }
+
+            String laneQuery = "SELECT plaza_id, lane_id, category FROM toll_lanes ORDER BY plaza_id, lane_id";
+            try (PreparedStatement statement = connection.prepareStatement(laneQuery);
+                 ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    long databaseId = resultSet.getLong("plaza_id");
+                    String laneId = resultSet.getString("lane_id");
+                    displayIds.putIfAbsent(databaseId, displayIdFromLane(laneId, databaseId));
+                }
+            }
+
+            for (Map.Entry<Long, String> plaza : names.entrySet()) {
+                long databaseId = plaza.getKey();
+                String displayId = displayIds.computeIfAbsent(databaseId,
+                        id -> "P" + id);
+                TollPlaza tollPlaza = new TollPlaza(displayId, plaza.getValue());
+                store.addPlaza(tollPlaza);
+                databasePlazaIds.put(displayId, databaseId);
+            }
+
+            try (PreparedStatement statement = connection.prepareStatement(laneQuery);
+                 ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    long databaseId = resultSet.getLong("plaza_id");
+                    String displayId = displayIds.get(databaseId);
+                    if (displayId != null) {
+                        store.addLane(new TollLane(
+                                resultSet.getString("lane_id"),
+                                displayId,
+                                resultSet.getString("category")));
+                    }
+                }
+            }
+
+            String rateQuery = "SELECT plaza_id, category, amount_paise FROM toll_rates ORDER BY plaza_id, category";
+            try (PreparedStatement statement = connection.prepareStatement(rateQuery);
+                 ResultSet resultSet = statement.executeQuery()) {
+                while (resultSet.next()) {
+                    String displayId = displayIds.get(resultSet.getLong("plaza_id"));
+                    if (displayId != null) {
+                        store.setRate(new TollRate(
+                                displayId,
+                                resultSet.getString("category"),
+                                resultSet.getLong("amount_paise")));
+                    }
+                }
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not load plaza configuration. Check MySQL.", e);
+        }
+    }
+
+    private String displayIdFromLane(String laneId, long databaseId) {
+        if (laneId != null) {
+            String normalizedLaneId = laneId.trim().toUpperCase(Locale.ROOT);
+            int suffixStart = normalizedLaneId.lastIndexOf("-L");
+            if (suffixStart > 0 && normalizedLaneId.substring(suffixStart + 2).matches("[1-3]")) {
+                return normalizedLaneId.substring(0, suffixStart);
+            }
+        }
+        return "P" + databaseId;
     }
 
     /**
