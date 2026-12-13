@@ -62,7 +62,7 @@ After login, open **1 → 1** to register an owner. Copy the generated ID, then 
 
 Use **0** to go back in a submenu or exit from the dashboard.
 
-**What changes next** · Today, 4.2 and 4.3 show configuration and plaza details for admins. The planned payment module replaces them with transaction search for both roles and the operator receipt shortcut. Menu 5.6 currently lists low balances. The team plan below covers the upcoming CSV, analytics, receipt and bulk simulation options.
+**What changes next** · Today, 4.2 and 4.3 show configuration and plaza details for admins in `TollMenu`. Toll rate management (3.3 -> `TollRateMenu`), Transaction ID and Passage ID search (5.7–5.8 in `ReportMenu`), and receipt export (`output/receipts/`) are now implemented; analytics options remain planned.
 
 > **Implementation status** · Concurrent distinct, duplicate and bulk traffic simulation, along with the persistence and reporting integrations below, are implemented. The roadmap above remains the original team plan for the other listed work.
 
@@ -112,16 +112,17 @@ These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO 
 
 ### Khwaish
 
-**File handling, Date/Time API and JDBC transactions** · Menu 3.3–3.5 and menu 4
+**File handling, Date/Time API and JDBC transactions** · Menu 3.3 (`TollRateMenu`), menu 4 (`TollMenu`) and menu 5.7–5.8 (`ReportMenu`)
 
-- **3.3–3.5** View, update and import rates from CSV. Report invalid rows and the import time.
-- **4.1–4.3** Make a payment, find a toll transaction and open the operator receipt shortcut. Save receipt text after commit.
+- **Toll rate management & CSV import (`TollRateMenu`)** · View, update and atomically import rates (`PlazaID,Category,Amount`) from CSV (`imports/rates.csv`). Tracks import timestamp via Java `LocalDateTime` and reports invalid rows.
+- **Toll payment & search** · Process toll payments (`4.1`) with `FOR UPDATE` locking and duplicate passage protection; search toll transactions by Transaction ID (`5.7`) or Passage ID (`5.8`).
+- **Receipt export & re-export** · Export UTF-8 receipts for `SUCCESS` transactions via `BufferedWriter` (`ReceiptFileWriter`) to `output/receipts/`, and re-export from `ReportMenu` without charging again.
 
 | Feature | Source files | Planned files |
 | --- | --- | --- |
-| Toll rates and CSV import | [TollRateService.java](src/service/TollRateService.java) · [TollRate.java](src/model/TollRate.java) | `TollRateDAO.java` · `TollRateMenu.java` · `CSVImportService.java` |
-| Toll payment and lookup | [TollMenu.java](src/UI/TollMenu.java) · [PaymentProcessor.java](src/service/PaymentProcessor.java) · [TollPaymentService.java](src/service/TollPaymentService.java) · [TollRequest.java](src/model/TollRequest.java) · [TollTransaction.java](src/model/TollTransaction.java) | `TransactionDAO.java` |
-| Receipt export | [TollReceipt.java](src/model/TollReceipt.java) | `ReceiptFileWriter.java` |
+| Toll rates and CSV import | [TollRateService.java](src/service/TollRateService.java) · [TollRate.java](src/model/TollRate.java) · [TollRateDAO.java](src/dao/TollRateDAO.java) · [TollRateMenu.java](src/UI/TollRateMenu.java) · [CSVImportService.java](src/service/CSVImportService.java) · [rates.csv](imports/rates.csv) | — |
+| Toll payment and lookup | [TollMenu.java](src/UI/TollMenu.java) · [PaymentProcessor.java](src/service/PaymentProcessor.java) · [TollPaymentService.java](src/service/TollPaymentService.java) · [TollRequest.java](src/model/TollRequest.java) · [TollTransaction.java](src/model/TollTransaction.java) · [TransactionDAO.java](src/dao/TransactionDAO.java) | — |
+| Receipt export | [TollReceipt.java](src/model/TollReceipt.java) · [ReceiptExportService.java](src/service/ReceiptExportService.java) · [ReceiptFileWriter.java](src/util/ReceiptFileWriter.java) | — |
 
 - **Demo** · Import `P1,CAR,80`, charge the revised rate and retry the same passage without a second debit.
 
@@ -147,6 +148,7 @@ These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO 
 TagNex/
 ├── database/schema.sql       MySQL tables and constraints
 ├── db.example.properties     Template for each developer
+├── imports/rates.csv         Sample toll rates CSV for import
 ├── lib/                      MySQL Connector/J
 ├── src/
 │   ├── app/                  Entry point and dashboard
