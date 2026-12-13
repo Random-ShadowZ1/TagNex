@@ -34,10 +34,6 @@ public class TollRateMenu {
             System.out.println("0. Back");
             System.out.print("Enter your choice: ");
 
-            if (!scanner.hasNextLine()) {
-                return;
-            }
-
             String choice = scanner.nextLine().trim();
 
             switch (choice) {

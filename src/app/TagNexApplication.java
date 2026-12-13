@@ -78,7 +78,6 @@ public class TagNexApplication {
                 if (role == Role.ADMIN) System.out.println("8. Employee Management");
                 System.out.println("0. Exit");
                 System.out.print("Enter your choice: ");
-                if (!scanner.hasNextLine()) return;
                 String choice = scanner.nextLine().trim();
                 if (choice.equals("0")) return;
                 if (choice.equals("7")) {

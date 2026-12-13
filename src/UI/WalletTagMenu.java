@@ -49,10 +49,6 @@ public class WalletTagMenu {
             System.out.println("0. Back to Main Menu");
             System.out.print("Enter your choice: ");
 
-            if (!scanner.hasNextLine()) {
-                return;
-            }
-
             String choice = scanner.nextLine().trim();
             if (!choice.equals("0") && !role.canUseWallet(choice)) {
                 System.out.println("Access denied or invalid choice.");
@@ -62,8 +58,6 @@ public class WalletTagMenu {
             switch (choice) {
                 case "1" -> {
                     System.out.print("Enter owner ID: ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String ownerId = scanner.nextLine().trim();
 
                     try {
@@ -81,13 +75,9 @@ public class WalletTagMenu {
 
                 case "2" -> {
                     System.out.print("Enter Wallet ID: ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String walletId = scanner.nextLine().trim();
 
                     System.out.print("Enter recharge amount in Rs (e.g. 500 or 150.50): ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String amountStr = scanner.nextLine().trim();
 
                     try {
@@ -118,13 +108,9 @@ public class WalletTagMenu {
 
                 case "4" -> {
                     System.out.print("Enter vehicle registration number: ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String registration = scanner.nextLine().trim();
 
                     System.out.print("Enter Wallet ID: ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String walletId = scanner.nextLine().trim();
 
                     try {
@@ -154,13 +140,9 @@ public class WalletTagMenu {
 
                 case "6" -> {
                     System.out.print("Enter Tag ID: ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String tagId = scanner.nextLine().trim();
 
                     System.out.print("Enter status (ACTIVE/BLOCKED): ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String status = scanner.nextLine().trim().toUpperCase();
 
                     try {
@@ -174,8 +156,6 @@ public class WalletTagMenu {
 
                 case "7" -> {
                     System.out.print("Enter Wallet ID: ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String walletId = scanner.nextLine().trim();
 
                     try {
@@ -206,8 +186,6 @@ public class WalletTagMenu {
 
                 case "8" -> {
                     System.out.print("Enter Owner ID: ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String ownerId = scanner.nextLine().trim();
 
                     try {
@@ -227,8 +205,6 @@ public class WalletTagMenu {
 
                 case "9" -> {
                     System.out.print("Enter balance threshold in Rs: ");
-                    if (!scanner.hasNextLine())
-                        return;
                     String threshold = scanner.nextLine().trim();
 
                     try {

@@ -26,7 +26,6 @@ public class LoginMenu {
             System.out.println("3. Register Admin");
             System.out.println("0. Exit");
             System.out.print("Enter your choice: ");
-            if (!scanner.hasNextLine()) return null;
             String choice = scanner.nextLine().trim();
 
             try {
