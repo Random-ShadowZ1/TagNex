@@ -18,12 +18,23 @@ public abstract class Transaction {
             long balanceAfter,
             String status) {
 
+        this(transactionId, walletId, amount, balanceAfter, status, LocalDateTime.now());
+    }
+
+    public Transaction(
+            String transactionId,
+            String walletId,
+            long amount,
+            long balanceAfter,
+            String status,
+            LocalDateTime timestamp) {
+
         this.transactionId = transactionId;
         this.walletId = walletId;
         this.amount = amount;
         this.balanceAfter = balanceAfter;
         this.status = status;
-        this.timestamp = LocalDateTime.now();
+        this.timestamp = timestamp;
     }
 
     public String getTransactionId() {

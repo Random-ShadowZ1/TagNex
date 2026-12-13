@@ -5,6 +5,8 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.sql.Timestamp;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -124,7 +126,7 @@ public class TransactionDAO {
         }
 
         String query = "SELECT transaction_id, tx_type, wallet_id, amount_paise, balance_after_paise, "
-                + "status, passage_id, tag_id, plaza_id, lane_id, message FROM transactions "
+                + "status, created_at, passage_id, tag_id, plaza_id, lane_id, message FROM transactions "
                 + "WHERE wallet_id = ? ORDER BY created_at DESC, transaction_id DESC";
         try (PreparedStatement preparedStatement = connection.prepareStatement(query)) {
             preparedStatement.setLong(1, walletDatabaseId);
@@ -140,7 +142,7 @@ public class TransactionDAO {
     public List<TollTransaction> findAllTolls(Connection connection) throws SQLException {
         List<TollTransaction> transactions = new ArrayList<>();
         String query = "SELECT transaction_id, tx_type, wallet_id, amount_paise, balance_after_paise, "
-                + "status, passage_id, tag_id, plaza_id, lane_id, message FROM transactions "
+                + "status, created_at, passage_id, tag_id, plaza_id, lane_id, message FROM transactions "
                 + "WHERE tx_type = 'TOLL' ORDER BY created_at DESC, transaction_id DESC";
         try (PreparedStatement preparedStatement = connection.prepareStatement(query);
              ResultSet resultSet = preparedStatement.executeQuery()) {
@@ -157,7 +159,7 @@ public class TransactionDAO {
         }
 
         String query = "SELECT transaction_id, tx_type, wallet_id, amount_paise, balance_after_paise, "
-                + "status, passage_id, tag_id, plaza_id, lane_id, message FROM transactions "
+                + "status, created_at, passage_id, tag_id, plaza_id, lane_id, message FROM transactions "
                 + "WHERE tx_type = 'TOLL' AND passage_id = ?";
         try (PreparedStatement preparedStatement = connection.prepareStatement(query)) {
             preparedStatement.setString(1, passageId);
@@ -178,6 +180,11 @@ public class TransactionDAO {
         String walletId = "WAL-" + resultSet.getLong("wallet_id");
         long amount = resultSet.getLong("amount_paise");
         long balanceAfter = resultSet.getLong("balance_after_paise");
+        Timestamp createdAt = resultSet.getTimestamp("created_at");
+        if (createdAt == null) {
+            throw new SQLException("Transaction timestamp is missing.");
+        }
+        LocalDateTime timestamp = createdAt.toLocalDateTime();
         TransactionStatus status;
         try {
             status = TransactionStatus.valueOf(resultSet.getString("status"));
@@ -187,7 +194,7 @@ public class TransactionDAO {
 
         if ("RECHARGE".equals(type)) {
             return new RechargeTransaction(
-                    transactionId, walletId, amount, balanceAfter, status.name());
+                    transactionId, walletId, amount, balanceAfter, status.name(), timestamp);
         }
         if ("TOLL".equals(type)) {
             long tagId = resultSet.getLong("tag_id");
@@ -204,7 +211,8 @@ public class TransactionDAO {
                     storedTagId,
                     storedPlazaId,
                     resultSet.getString("lane_id"),
-                    resultSet.getString("message"));
+                    resultSet.getString("message"),
+                    timestamp);
         }
         throw new SQLException("Unknown transaction type.");
     }

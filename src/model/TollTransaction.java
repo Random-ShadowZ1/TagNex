@@ -1,6 +1,8 @@
 
 package model;
 
+import java.time.LocalDateTime;
+
 public class TollTransaction extends Transaction {
 
     private final String passageId;
@@ -23,6 +25,29 @@ public class TollTransaction extends Transaction {
 
         super(transactionId, walletId, amount, balanceAfter,
                 status.name());
+
+        this.passageId = passageId;
+        this.tagId = tagId;
+        this.plazaId = plazaId;
+        this.laneId = laneId;
+        this.message = message;
+    }
+
+    public TollTransaction(
+            String transactionId,
+            String walletId,
+            long amount,
+            long balanceAfter,
+            TransactionStatus status,
+            String passageId,
+            String tagId,
+            String plazaId,
+            String laneId,
+            String message,
+            LocalDateTime timestamp) {
+
+        super(transactionId, walletId, amount, balanceAfter,
+                status.name(), timestamp);
 
         this.passageId = passageId;
         this.tagId = tagId;
