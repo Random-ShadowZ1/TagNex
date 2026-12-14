@@ -1,6 +1,10 @@
 package service;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import model.Money;
 import model.RecordNotFoundException;
 import model.Tag;
@@ -31,6 +35,7 @@ public class ReceiptService {
         System.out.println("\n===== GENERATE DIGITAL RECEIPT =====");
         System.out.println("1. Search by Transaction ID");
         System.out.println("2. Search by Passage ID");
+        System.out.println("3. Open Saved Receipt by ID");
         System.out.println("0. Back");
 
         int option = input.readInt("Enter choice: ");
@@ -38,9 +43,15 @@ public class ReceiptService {
             return;
         }
 
+        if (option == 3) {
+            openSavedReceiptFile(input);
+            return;
+        }
+
         TollTransaction toll;
         if (option == 1) {
-            String txId = input.readRequiredLine("Enter Transaction ID (e.g. TOLL-101): ").trim();
+            String txId = normalizeTransactionId(
+                    input.readRequiredLine("Enter Transaction ID (e.g. TOLL-101): "));
             toll = reports.findTollByTransactionId(txId);
         } else if (option == 2) {
             String passageId = input.readRequiredLine("Enter Passage ID: ").trim();
@@ -66,6 +77,30 @@ public class ReceiptService {
         String safeId = toll.getTransactionId().replaceAll("[^A-Za-z0-9._-]", "_");
         Path savedPath = fileWriter.write(Path.of("receipts", safeId + ".txt"), formatted);
         System.out.println("Receipt saved at: " + savedPath.toAbsolutePath());
+    }
+
+    private void openSavedReceiptFile(InputReader input) {
+        String txId = normalizeTransactionId(
+                input.readRequiredLine("Enter Transaction ID (e.g. TOLL-101): "));
+        String safeId = txId.replaceAll("[^A-Za-z0-9._-]", "_");
+        Path receiptFile = Path.of("receipts", safeId + ".txt");
+
+        if (!Files.exists(receiptFile)) {
+            System.out.println("No saved receipt file found for " + txId + ".");
+            return;
+        }
+
+        try {
+            System.out.println("\n" + Files.readString(receiptFile, StandardCharsets.UTF_8));
+            System.out.println("Loaded from: " + receiptFile.toAbsolutePath());
+        } catch (IOException e) {
+            System.out.println("Could not read receipt file: " + e.getMessage());
+        }
+    }
+
+    private String normalizeTransactionId(String raw) {
+        String id = raw.trim().toUpperCase(Locale.ROOT);
+        return id.matches("[1-9][0-9]*") ? "TOLL-" + id : id;
     }
 
     public String formatReceipt(TollTransaction toll) {
