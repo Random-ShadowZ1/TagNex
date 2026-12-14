@@ -62,7 +62,7 @@ After login, open **1 → 1** to register an owner. Copy the generated ID, then 
 
 Use **0** to go back in a submenu or exit from the dashboard.
 
-**What changes next** · Today, 4.2 and 4.3 show configuration and plaza details for admins in `TollMenu`. Toll rate management (3.3 -> `TollRateMenu`), Transaction ID and Passage ID search (5.7–5.8 in `ReportMenu`), and receipt export (`output/receipts/`) are now implemented; analytics options remain planned.
+**What changes next** · Today, 4.2 and 4.3 show configuration and plaza details for admins in `TollMenu`. Toll rate management (3.3 -> `TollRateMenu`), Transaction ID and Passage ID search (5.7–5.8 in `ReportMenu`), and receipt export (`receipts/`) are now implemented; analytics options remain planned.
 
 > **Implementation status** · Concurrent distinct, duplicate and bulk traffic simulation, along with the persistence and reporting integrations below, are implemented. The roadmap above remains the original team plan for the other listed work.
 
@@ -116,7 +116,7 @@ These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO 
 
 - **Toll rate management & CSV import (`TollRateMenu`)** · View, update and atomically import rates (`PlazaID,Category,Amount`) from CSV (`imports/rates.csv`). Tracks import timestamp via Java `LocalDateTime` and reports invalid rows.
 - **Toll payment & search** · Process toll payments (`4.1`) with `FOR UPDATE` locking and duplicate passage protection; search toll transactions by Transaction ID (`5.7`) or Passage ID (`5.8`).
-- **Receipt export & re-export** · Export UTF-8 receipts for `SUCCESS` transactions via `BufferedWriter` (`ReceiptFileWriter`) to `output/receipts/`, and re-export from `ReportMenu` without charging again.
+- **Receipt export & re-export** · Export UTF-8 receipts for `SUCCESS` transactions via `BufferedWriter` (`ReceiptFileWriter`) to `receipts/`, and re-export from `ReportMenu` without charging again.
 
 | Feature | Source files | Planned files |
 | --- | --- | --- |

@@ -10,7 +10,7 @@ import java.nio.file.Path;
 public class ReceiptExportService {
 
     private static final Path RECEIPT_FOLDER =
-            Path.of("output", "receipts");
+            Path.of("receipts");
 
     private final ReceiptFileWriter fileWriter = new ReceiptFileWriter();
 
