@@ -4,8 +4,10 @@ import dao.TransactionDAO;
 import database.DBConnection;
 import model.RecordNotFoundException;
 import model.Tag;
+import model.TollPlaza;
 import model.TollTransaction;
 import model.Transaction;
+import model.TransactionStatus;
 import model.Vehicle;
 import storage.InMemoryStore;
 
@@ -21,17 +23,20 @@ public class ReportService {
     private final TransactionDAO transactions = new TransactionDAO();
     private final VehicleService vehicles;
     private final TagService tagService;
+    private final PlazaService plazas;
 
-    public ReportService(InMemoryStore store, VehicleService vehicles, TagService tagService) {
+    public ReportService(InMemoryStore store, VehicleService vehicles, TagService tagService,
+                         PlazaService plazas) {
         this.vehicles = vehicles;
         this.tagService = tagService;
+        this.plazas = plazas;
     }
 
     public Map<String, Long> collectionsByPlaza() {
         Map<String, Long> result = new TreeMap<>();
         for (TollTransaction toll : findAllTolls()) {
             if ("SUCCESS".equals(toll.getStatus())) {
-                String plazaId = toll.getPlazaId();
+                String plazaId = displayPlazaId(toll.getPlazaId());
                 result.put(plazaId, result.getOrDefault(plazaId, 0L) + toll.getAmount());
             }
         }
@@ -40,7 +45,13 @@ public class ReportService {
 
     public List<Transaction> recentFirst(String walletId) {
         try (Connection connection = DBConnection.getConnection()) {
-            return transactions.findByWalletId(connection, walletId);
+            List<Transaction> result = new ArrayList<>();
+            for (Transaction transaction : transactions.findByWalletId(connection, walletId)) {
+                result.add(transaction instanceof TollTransaction
+                        ? withDisplayPlazaId((TollTransaction) transaction)
+                        : transaction);
+            }
+            return result;
         } catch (SQLException e) {
             throw new IllegalStateException("Could not retrieve wallet history. Check MySQL.", e);
         }
@@ -53,15 +64,16 @@ public class ReportService {
         String normalizedCategory = normalize(category);
         String normalizedStatus = normalize(status);
 
-        for (TollTransaction toll : findAllTolls()) {
-            boolean plazaMatches = normalizedPlaza.isEmpty()
-                    || toll.getPlazaId().equalsIgnoreCase(normalizedPlaza);
+        List<TollTransaction> tolls = normalizedPlaza.isEmpty()
+                ? findAllTolls()
+                : findTollsByPlazaId(resolvePlazaDatabaseId(normalizedPlaza));
+        for (TollTransaction toll : tolls) {
             boolean statusMatches = normalizedStatus.isEmpty()
                     || toll.getStatus().equalsIgnoreCase(normalizedStatus);
             boolean categoryMatches = normalizedCategory.isEmpty()
                     || getVehicleCategory(toll).equalsIgnoreCase(normalizedCategory);
-            if (plazaMatches && categoryMatches && statusMatches) {
-                result.add(toll);
+            if (categoryMatches && statusMatches) {
+                result.add(withDisplayPlazaId(toll));
             }
         }
         return result;
@@ -111,6 +123,66 @@ public class ReportService {
         } catch (SQLException e) {
             throw new IllegalStateException("Could not retrieve toll reports. Check MySQL.", e);
         }
+    }
+
+    private List<TollTransaction> findTollsByPlazaId(long plazaDatabaseId) {
+        if (plazaDatabaseId <= 0) {
+            return new ArrayList<>();
+        }
+        try (Connection connection = DBConnection.getConnection()) {
+            return transactions.findTollsByPlazaId(connection, plazaDatabaseId);
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not retrieve toll reports. Check MySQL.", e);
+        }
+    }
+
+    private long resolvePlazaDatabaseId(String plazaId) {
+        for (TollPlaza plaza : plazas.list()) {
+            if (plaza.getPlazaId().equalsIgnoreCase(plazaId)) {
+                return plazas.databaseId(plaza.getPlazaId());
+            }
+        }
+        try {
+            return Long.parseLong(plazaId);
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+    }
+
+    private String displayPlazaId(String plazaDatabaseId) {
+        if (plazaDatabaseId == null) {
+            return null;
+        }
+        try {
+            long databaseId = Long.parseLong(plazaDatabaseId);
+            for (TollPlaza plaza : plazas.list()) {
+                if (plazas.databaseId(plaza.getPlazaId()) == databaseId) {
+                    return plaza.getPlazaId();
+                }
+            }
+        } catch (NumberFormatException ignored) {
+            // Keep an ID that is not a numeric database ID as it was stored.
+        }
+        return plazaDatabaseId;
+    }
+
+    private TollTransaction withDisplayPlazaId(TollTransaction toll) {
+        String displayId = displayPlazaId(toll.getPlazaId());
+        if (displayId == null || displayId.equals(toll.getPlazaId())) {
+            return toll;
+        }
+        return new TollTransaction(
+                toll.getTransactionId(),
+                toll.getWalletId(),
+                toll.getAmount(),
+                toll.getBalanceAfter(),
+                TransactionStatus.valueOf(toll.getStatus()),
+                toll.getPassageId(),
+                toll.getTagId(),
+                displayId,
+                toll.getLaneId(),
+                toll.getMessage(),
+                toll.getTimestamp());
     }
 
     private String getVehicleCategory(TollTransaction toll) {
