@@ -29,7 +29,9 @@ public class PlazaMenu {
             System.out.println("--- Toll Infrastructure Menu ---");
             System.out.println("1. Add Toll Plaza");
             System.out.println("2. List Plazas & Lanes");
-            System.out.println("3. Toll Rate Management");
+            System.out.println("3. View Toll Rates");
+            System.out.println("4. Update Toll Rates");
+            System.out.println("5. Import Toll Rates from CSV");
             System.out.println("0. Back");
             System.out.print("Enter your choice: ");
 
@@ -83,7 +85,11 @@ public class PlazaMenu {
                     }
                 }
 
-                case "3" -> tollRateMenu.run();
+                case "3" -> tollRateMenu.viewTollRates();
+
+                case "4" -> tollRateMenu.updateTollRate();
+
+                case "5" -> tollRateMenu.importFromCSV();
 
                 case "0" -> {
                     return;

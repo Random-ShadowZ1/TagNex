@@ -27,8 +27,14 @@ public enum Role {
         };
     }
 
-    // Options 2 and 3 still show the original plaza configuration.
+    // 4.1 & 4.2 for both roles; 4.3 Receipt Shortcut for OPERATOR; 4.4 & 4.5 ADMIN config/detail.
     public boolean canUseToll(int choice) {
-        return choice == 1 || (this == ADMIN && (choice == 2 || choice == 3));
+        if (choice == 1 || choice == 2) {
+            return true;
+        }
+        if (choice == 3) {
+            return this == OPERATOR;
+        }
+        return this == ADMIN && (choice == 4 || choice == 5);
     }
 }

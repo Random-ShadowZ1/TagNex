@@ -57,7 +57,7 @@ public class TollRateMenu {
         }
     }
 
-    private void viewTollRates() {
+    public void viewTollRates() {
         try {
             List<TollRate> rates = tollRateService.list();
 
@@ -81,7 +81,7 @@ public class TollRateMenu {
         }
     }
 
-    private void updateTollRate() {
+    public void updateTollRate() {
         try {
             System.out.print("Enter Plaza ID (e.g. P1): ");
             String plazaId = scanner.nextLine().trim();
@@ -103,7 +103,7 @@ public class TollRateMenu {
         }
     }
 
-    private void importFromCSV() {
+    public void importFromCSV() {
         try {
             System.out.print("Enter CSV file path: ");
             String filePath = scanner.nextLine().trim();

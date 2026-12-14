@@ -14,6 +14,7 @@ import model.Vehicle;
 import service.PaymentProcessor;
 import service.PlazaService;
 import service.ReceiptExportService;
+import service.ReportService;
 import service.TagService;
 import service.TollRateService;
 import service.VehicleService;
@@ -36,12 +37,14 @@ public class TollMenu {
     private final TagService tags;
     private final VehicleService vehicles;
     private final TollSimulation simulation;
+    private final ReportService reports;
     private final ReceiptExportService receiptExporter =
             new ReceiptExportService();
 
     public TollMenu(InputReader input, PaymentProcessor payments,
                     PlazaService plazas, TollRateService rates,
-                    TagService tags, VehicleService vehicles) {
+                    TagService tags, VehicleService vehicles,
+                    ReportService reports) {
 
         this.input = input;
         this.payments = payments;
@@ -49,6 +52,7 @@ public class TollMenu {
         this.rates = rates;
         this.tags = tags;
         this.vehicles = vehicles;
+        this.reports = reports;
         this.simulation = new TollSimulation(payments);
     }
 
@@ -56,10 +60,15 @@ public class TollMenu {
         while (true) {
             System.out.println("\n========== TOLL PROCESSING ==========");
             System.out.println("1. Make Toll Payment");
+            System.out.println("2. Search Toll Transaction");
+
+            if (role == Role.OPERATOR) {
+                System.out.println("3. Receipt Shortcut");
+            }
 
             if (role == Role.ADMIN) {
-                System.out.println("2. View all configuration");
-                System.out.println("3. Plaza detail");
+                System.out.println("4. View all configuration");
+                System.out.println("5. Plaza detail");
             }
 
             System.out.println("0. Back");
@@ -76,8 +85,10 @@ public class TollMenu {
             try {
                 switch (choice) {
                     case 1 -> makeTollPayment();
-                    case 2 -> viewConfiguration();
-                    case 3 -> plazaDetail();
+                    case 2 -> searchTollTransaction();
+                    case 3 -> receiptShortcut();
+                    case 4 -> viewConfiguration();
+                    case 5 -> plazaDetail();
                 }
             } catch (java.util.NoSuchElementException e) {
                 throw e;
@@ -517,5 +528,83 @@ public class TollMenu {
                 System.out.println(rate);
             }
         }
+    }
+
+    private void searchTollTransaction() {
+        TollTransaction toll = findExistingTollTransaction();
+        if (toll == null) {
+            return;
+        }
+        System.out.println("\n===== TRANSACTION DETAILS =====");
+        printTollSummary(toll);
+    }
+
+    private void receiptShortcut() {
+        TollTransaction toll = findExistingTollTransaction();
+        if (toll == null) {
+            return;
+        }
+
+        if (!"SUCCESS".equalsIgnoreCase(toll.getStatus())) {
+            System.out.println("Receipt export is available only for successful payments.");
+            return;
+        }
+
+        Tag tag = tags.find(toll.getTagId());
+        Vehicle vehicle = tag == null
+                ? null
+                : vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
+
+        String registration = vehicle == null ? "N/A" : vehicle.getRegistrationNumber();
+        String category = vehicle == null ? "N/A" : vehicle.getCategory();
+
+        // Reuses ReceiptExportService without calling PaymentProcessor.process().
+        Path receiptPath = receiptExporter.export(toll, registration, category);
+        System.out.println("\nReceipt exported successfully!");
+        System.out.println("Saved at: " + receiptPath.toAbsolutePath());
+        System.out.println("This was an existing transaction. No new payment was processed.");
+    }
+
+    private TollTransaction findExistingTollTransaction() {
+        System.out.println("\nSearch by:");
+        System.out.println("1. Transaction ID");
+        System.out.println("2. Passage ID");
+        System.out.println("0. Back");
+
+        int option = input.readInt("Enter choice: ");
+        if (option == 0) {
+            return null;
+        }
+
+        TollTransaction toll;
+        if (option == 1) {
+            String txId = input.readRequiredLine("Enter Transaction ID: ").trim();
+            toll = reports.findTollByTransactionId(txId);
+        } else if (option == 2) {
+            String passageId = input.readRequiredLine("Enter Passage ID: ").trim();
+            toll = reports.findTollByPassageId(passageId);
+        } else {
+            System.out.println("Invalid search option.");
+            return null;
+        }
+
+        if (toll == null) {
+            System.out.println("No matching toll transaction found.");
+            return null;
+        }
+        return toll;
+    }
+
+    private void printTollSummary(TollTransaction toll) {
+        System.out.println("Transaction ID: " + toll.getTransactionId());
+        System.out.println("Passage ID: " + toll.getPassageId());
+        System.out.println("Tag ID: " + toll.getTagId());
+        System.out.println("Plaza ID: " + toll.getPlazaId());
+        System.out.println("Lane ID: " + toll.getLaneId());
+        System.out.println("Amount: " + model.Money.format(toll.getAmount()));
+        System.out.println("Balance After: " + model.Money.format(toll.getBalanceAfter()));
+        System.out.println("Status: " + toll.getStatus());
+        System.out.println("Message: " + toll.getMessage());
+        System.out.println("Date/Time: " + toll.getTimestamp());
     }
 }

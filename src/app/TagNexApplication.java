@@ -51,7 +51,7 @@ public class TagNexApplication {
         RegistrationMenu registration = new RegistrationMenu(scanner, owners, vehicles);
         WalletTagMenu walletMenu = new WalletTagMenu(scanner, owners, wallets, tags);
         PlazaMenu plazaMenu = new PlazaMenu(scanner, plazas, tollRateMenu);
-        TollMenu tollMenu = new TollMenu(input, payments, plazas, rates, tags, vehicles);
+        TollMenu tollMenu = new TollMenu(input, payments, plazas, rates, tags, vehicles, reports);
         ReportMenu reportMenu = new ReportMenu(input, reports, wallets, tags, vehicles);
 
         while (true) {
