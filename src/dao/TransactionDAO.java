@@ -223,7 +223,7 @@ public class TransactionDAO {
                 + "WHERE tx_type = 'TOLL' AND passage_id = ?";
 
         try (PreparedStatement ps = connection.prepareStatement(query)) {
-            ps.setString(1, passageId);
+            ps.setString(1, passageId.trim());
 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
