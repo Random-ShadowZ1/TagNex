@@ -14,6 +14,8 @@ TagNex simulates a FASTag toll crossing. Register an owner and a vehicle, fund a
 
 > **Current build** · Admin and Operator menus are active. Login accounts, owners and vehicles persist in MySQL. Wallets, tags, plazas, rates and transaction history still use memory and reset on exit.
 
+> **Phase 2 update** · Wallets, FASTags, plaza configuration and transaction history now use MySQL persistence. Plaza, lane and rate configuration reloads on startup, and transaction records retain their database timestamps.
+
 ## Quick start
 
 Use JDK 17+ and MySQL 8.0.16+. Connector/J is in `lib/`. Run commands from the project root.
@@ -62,6 +64,8 @@ Use **0** to go back in a submenu or exit from the dashboard.
 
 **What changes next** · Today, 4.2 and 4.3 show configuration and plaza details for admins. The planned payment module replaces them with transaction search for both roles and the operator receipt shortcut. Menu 5.6 currently lists low balances. The team plan below covers the upcoming CSV, analytics, receipt and bulk simulation options.
 
+> **Implementation status** · Concurrent distinct, duplicate and bulk traffic simulation, along with the persistence and reporting integrations below, are implemented. The roadmap above remains the original team plan for the other listed work.
+
 ## Team contributions
 
 These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO queries and tests. The file tables link to current code. The last column lists files still to be added.
@@ -97,6 +101,14 @@ These are the agreed Phase 2 responsibilities. Each person owns their menu, DAO 
 | Validation | [InvalidInputException.java](src/model/InvalidInputException.java) · [TagInactiveException.java](src/model/TagInactiveException.java) · [InsufficientBalanceException.java](src/model/InsufficientBalanceException.java) · [RecordNotFoundException.java](src/model/RecordNotFoundException.java) | — |
 
 - **Demo** · Submit one passage to five workers and verify that only one debit succeeds.
+
+#### Implemented Phase 2 behavior
+
+- **Wallet management** · Create wallets for existing owners, recharge balances, list wallets, find wallets by owner, filter low balances and view persisted recharge and toll history ([WalletService](src/service/WalletService.java), [WalletDAO](src/dao/WalletDAO.java)).
+- **FASTag management** · Issue and list tags, activate or block a tag, validate that its vehicle and wallet have the same owner, and reject a second tag for the same vehicle ([TagService](src/service/TagService.java), [TagDAO](src/dao/TagDAO.java)).
+- **Concurrent distinct passages** · Process different toll requests with a fixed thread pool, `Callable` tasks and `Future` results ([TollSimulation](src/thread/TollSimulation.java)).
+- **Concurrent duplicate passage** · Submit the same passage from five workers. The unique `transactions.passage_id` constraint and replay handling ensure that a funded wallet is charged at most once for that passage ([TollSimulation](src/thread/TollSimulation.java), [TollPaymentService](src/service/TollPaymentService.java)).
+- **Bulk traffic simulation** · Admins choose the request and worker counts. Each request receives a unique passage ID and runs concurrently; the summary reports successes, failures, replays, revenue and execution time ([TollMenu](src/UI/TollMenu.java), [TollSimulation](src/thread/TollSimulation.java)).
 
 ### Khwaish
 
@@ -162,6 +174,10 @@ TagNex/
 
 [Read the JDBC guide](docs/JDBC.md) for connection ownership, ID formatting, rollback and retry rules.
 
+Phase 2 wallet, tag and transaction operations use JDBC DAOs and MySQL as the source of truth ([WalletDAO](src/dao/WalletDAO.java), [TagDAO](src/dao/TagDAO.java), [TransactionDAO](src/dao/TransactionDAO.java)). Wallet recharge and toll payment lock the wallet row with `SELECT ... FOR UPDATE`; balance updates and their recharge or toll records use the same connection and transaction, with commit on success and rollback on failure. The transaction DAO reads the stored `created_at` value for recharge and toll history.
+
+[PlazaService](src/service/PlazaService.java) stores plaza, lane and rate configuration in MySQL and reloads it when the application starts. It restores display IDs such as `P1` and their numeric database ID mapping. Reports ([ReportService](src/service/ReportService.java), [ReportMenu](src/UI/ReportMenu.java)) read wallet and toll transactions from MySQL, retain category filters and group plaza collections by display ID; toll history filters accept either the display ID or numeric database ID.
+
 ## Tests
 
 Run these from PowerShell after database setup. [Connection](tests/ConnectionTest.java), [owner](tests/OwnerDAOTest.java), [vehicle](tests/VehicleDAOTest.java), [password](tests/PasswordTest.java) and [permission](tests/RoleTest.java) checks use plain Java. The DAO tests roll back their sample rows. MySQL may still skip generated IDs.
@@ -176,5 +192,15 @@ java -cp "bin;lib/*" RoleTest
 ```
 
 The tests check passwords, role permissions, connectivity, owner names containing quotes, invalid IDs, rollback, duplicate registrations and the mapping of cars, buses and trucks.
+
+### Phase 2 integration checks
+
+The following were manually exercised against the configured MySQL database; they are integration checks, not additional automated test classes in `tests/`:
+
+- Wallet creation, recharge, listing, owner lookup, low-balance filtering and persisted transaction history.
+- FASTag issue, listing, status changes, duplicate rejection and vehicle-wallet ownership validation.
+- Concurrent distinct passages, five-worker duplicate passages and multi-request bulk simulation, including wallet balances and toll transaction totals.
+- Plaza, lane and rate reload after creating a fresh service, database-backed reports after restart, display and numeric plaza filters, category collections and original transaction timestamps.
+- Admin-only traffic simulation access and Phase 1 owner and vehicle lookups.
 
 [Phase 1 reference](docs/Phase1.md) · [Original diagrams](docs/diagrams/) · [Back to top](#tagnex)
