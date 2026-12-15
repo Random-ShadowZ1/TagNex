@@ -25,7 +25,7 @@ public class Wallet {
 
     public void credit(long amount){
         if (amount <= 0) {
-            throw new InvalidInputException("Amount must be positive");
+            throw new IllegalArgumentException("Amount must be positive");
         }
 
         balance = Math.addExact(balance, amount);
@@ -33,10 +33,10 @@ public class Wallet {
 
     public void debit(long amount){
         if (amount <= 0) {
-            throw new InvalidInputException("Amount must be positive");
+            throw new IllegalArgumentException("Amount must be positive");
         }
         if (balance < amount) {
-            throw new InsufficientBalanceException("Insufficient balance");
+            throw new IllegalStateException("Insufficient balance");
         }
 
         balance = balance - amount;

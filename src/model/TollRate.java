@@ -14,7 +14,7 @@ public class TollRate {
         if (plazaId == null
                 || plazaId.trim().isEmpty()) {
 
-            throw new InvalidInputException(
+            throw new IllegalArgumentException(
                     "Plaza ID cannot be empty"
             );
         }
@@ -22,7 +22,7 @@ public class TollRate {
         if (!plazaId.trim()
                 .matches("[A-Za-z0-9-]{1,40}")) {
 
-            throw new InvalidInputException(
+            throw new IllegalArgumentException(
                     "Invalid Plaza ID"
             );
         }
@@ -30,7 +30,7 @@ public class TollRate {
         if (category == null
                 || category.trim().isEmpty()) {
 
-            throw new InvalidInputException(
+            throw new IllegalArgumentException(
                     "Category cannot be empty"
             );
         }
@@ -43,14 +43,14 @@ public class TollRate {
                 && !category.equals("BUS")
                 && !category.equals("TRUCK")) {
 
-            throw new InvalidInputException(
+            throw new IllegalArgumentException(
                     "Invalid vehicle category"
             );
         }
 
         if (amountPaise <= 0) {
 
-            throw new InvalidInputException(
+            throw new IllegalArgumentException(
                     "Toll amount must be positive"
             );
         }

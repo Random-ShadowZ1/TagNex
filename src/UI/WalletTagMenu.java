@@ -174,7 +174,12 @@ public class WalletTagMenu {
                                 System.out.println("----------------------------------");
                                 System.out.println("Transaction ID: " + transaction.getTransactionId());
                                 System.out.println("Type: " + type);
-                                System.out.println("Amount: " + Money.format(transaction.getAmount()));
+                                if (transaction instanceof TollTransaction && !"SUCCESS".equals(transaction.getStatus())) {
+                                    System.out.println("Amount deducted: " + Money.format(0)
+                                            + " (Attempted: " + Money.format(transaction.getAmount()) + ")");
+                                } else {
+                                    System.out.println("Amount: " + Money.format(transaction.getAmount()));
+                                }
                                 System.out.println("Status: " + transaction.getStatus());
                                 System.out.println("Timestamp: " + transaction.getTimestamp());
                             }

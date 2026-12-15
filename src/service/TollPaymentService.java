@@ -1,47 +1,36 @@
 package service;
 
+import dao.LaneDAO;
+import dao.PlazaDAO;
+import dao.TagDAO;
+import dao.TollRateDAO;
 import dao.TransactionDAO;
+import dao.VehicleDAO;
 import dao.WalletDAO;
 import database.DBConnection;
+import java.sql.Connection;
+import java.sql.SQLException;
 import model.Tag;
-import model.TagInactiveException;
 import model.TagStatus;
 import model.TollLane;
+import model.TollPlaza;
+import model.TollRate;
 import model.TollReceipt;
 import model.TollRequest;
 import model.TollTransaction;
 import model.TransactionStatus;
 import model.Vehicle;
 import model.Wallet;
-import storage.InMemoryStore;
-
-import java.sql.Connection;
-import java.sql.SQLException;
 
 public class TollPaymentService implements PaymentProcessor {
 
-    private final InMemoryStore store;
-    private final TagService tags;
-    private final VehicleService vehicles;
-    private final PlazaService plazas;
-    private final TollRateService rates;
-    private final WalletDAO walletRecords = new WalletDAO();
+    private final TagDAO tags = new TagDAO();
+    private final VehicleDAO vehicles = new VehicleDAO();
+    private final PlazaDAO plazas = new PlazaDAO();
+    private final LaneDAO lanes = new LaneDAO();
+    private final TollRateDAO rates = new TollRateDAO();
+    private final WalletDAO wallets = new WalletDAO();
     private final TransactionDAO transactions = new TransactionDAO();
-
-    public TollPaymentService(
-            InMemoryStore store,
-            TagService tags,
-            VehicleService vehicles,
-            WalletService wallets,
-            PlazaService plazas,
-            TollRateService rates) {
-
-        this.store = store;
-        this.tags = tags;
-        this.vehicles = vehicles;
-        this.plazas = plazas;
-        this.rates = rates;
-    }
 
     @Override
     public TollReceipt process(TollRequest request) {
@@ -49,19 +38,65 @@ public class TollPaymentService implements PaymentProcessor {
             throw new IllegalArgumentException("Toll request cannot be null");
         }
 
-        Tag tag = tags.find(request.getTagId());
-        if (tag.getStatus() != TagStatus.ACTIVE) {
-            throw new TagInactiveException("FASTag is blocked or inactive");
+        try (Connection connection = DBConnection.getConnection()) {
+            connection.setAutoCommit(false);
+            try {
+                TollReceipt receipt = processPassage(connection, request);
+                connection.commit();
+                return receipt;
+            } catch (SQLException | RuntimeException e) {
+                try {
+                    connection.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                    throw e;
+                }
+                // A different wallet may have claimed this passage concurrently.
+                if (e instanceof SQLException sql && sql.getErrorCode() == 1062) {
+                    connection.setAutoCommit(true);
+                    TollReceipt replay = replayIfPresent(connection, request);
+                    if (replay != null) {
+                        return replay;
+                    }
+                }
+                throw e;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not process toll payment. Check MySQL.", e);
+        }
+    }
+
+    private TollReceipt processPassage(Connection connection, TollRequest request) throws SQLException {
+        // Lock before the first snapshot read so waiting workers see the winning transaction.
+        Tag tag = tags.findForPayment(connection, request.getTagId());
+        if (tag == null) {
+            throw new IllegalArgumentException("Tag not found");
+        }
+        Wallet wallet = wallets.findByIdForUpdate(connection, tag.getWalletId());
+        if (wallet == null) {
+            throw new IllegalArgumentException("Wallet linked to FASTag not found");
         }
 
-        Vehicle vehicle = vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
+        TollReceipt replay = replayIfPresent(connection, request);
+        if (replay != null) {
+            return replay;
+        }
+        if (tag.getStatus() != TagStatus.ACTIVE) {
+            throw new IllegalStateException("FASTag is blocked or inactive");
+        }
+
+        Vehicle vehicle = vehicles.findByRegistration(connection, tag.getRegistrationNumber());
         if (vehicle == null) {
             throw new IllegalArgumentException("Vehicle linked to FASTag not found");
         }
-        if (plazas.find(request.getPlazaId()) == null) {
+        if (!vehicle.getOwnerId().equals(wallet.getOwnerId())) {
+            throw new IllegalArgumentException("Wallet does not belong to vehicle owner");
+        }
+        TollPlaza plaza = plazas.findById(connection, request.getPlazaId());
+        if (plaza == null) {
             throw new IllegalArgumentException("Toll plaza not found");
         }
-        TollLane lane = plazas.findLane(request.getLaneId(), request.getPlazaId());
+        TollLane lane = lanes.findByLaneId(connection, request.getLaneId(), plaza.getPlazaId());
         if (lane == null) {
             throw new IllegalArgumentException("Lane does not belong to this toll plaza");
         }
@@ -71,91 +106,22 @@ public class TollPaymentService implements PaymentProcessor {
                             + ", not " + vehicle.getCategory());
         }
 
-        long plazaDatabaseId = plazas.databaseId(request.getPlazaId());
-        long amountPaise = rates.calculate(request.getPlazaId(), vehicle);
-        return processWalletPayment(request, tag, amountPaise, plazaDatabaseId);
-    }
-
-    private TollReceipt processWalletPayment(
-            TollRequest request, Tag tag, long amountPaise, long plazaDatabaseId) {
-        try (Connection connection = DBConnection.getConnection()) {
-            boolean originalAutoCommit = connection.getAutoCommit();
-            try {
-                connection.setAutoCommit(false);
-
-                // The database lock serializes payments against the same wallet balance.
-                Wallet wallet = walletRecords.findByIdForUpdate(connection, tag.getWalletId());
-                if (wallet == null) {
-                    throw new IllegalArgumentException("Wallet linked to FASTag not found");
-                }
-
-                TollReceipt existingReceipt = replayIfPresent(connection, request);
-                if (existingReceipt != null) {
-                    connection.rollback();
-                    return existingReceipt;
-                }
-
-                if (wallet.getBalance() < amountPaise) {
-                    TollTransaction failedTransaction = transactions.insertToll(
-                            connection,
-                            wallet.getWalletId(),
-                            amountPaise,
-                            wallet.getBalance(),
-                            TransactionStatus.FAILED,
-                            request.getPassageId(),
-                            request.getTagId(),
-                            plazaDatabaseId,
-                            request.getPlazaId(),
-                            request.getLaneId(),
-                            "Insufficient wallet balance");
-                    connection.commit();
-                    addTransactionOnce(failedTransaction);
-                    return new TollReceipt(failedTransaction);
-                }
-
-                wallet.debit(amountPaise);
-                walletRecords.updateBalance(connection, wallet.getWalletId(), wallet.getBalance());
-                TollTransaction transaction = transactions.insertToll(
-                        connection,
-                        wallet.getWalletId(),
-                        amountPaise,
-                        wallet.getBalance(),
-                        TransactionStatus.SUCCESS,
-                        request.getPassageId(),
-                        request.getTagId(),
-                        plazaDatabaseId,
-                        request.getPlazaId(),
-                        request.getLaneId(),
-                        "Toll payment successful");
-                connection.commit();
-                addTransactionOnce(transaction);
-                return new TollReceipt(transaction);
-            } catch (SQLException e) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
-                }
-                if (e.getErrorCode() == 1062) {
-                    TollReceipt replay = replayIfPresent(connection, request);
-                    if (replay != null) {
-                        return replay;
-                    }
-                }
-                throw e;
-            } catch (RuntimeException e) {
-                try {
-                    connection.rollback();
-                } catch (SQLException rollbackError) {
-                    e.addSuppressed(rollbackError);
-                }
-                throw e;
-            } finally {
-                connection.setAutoCommit(originalAutoCommit);
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not process toll payment. Check MySQL.", e);
+        TollRate rate = rates.findByPlazaAndCategory(connection, plaza.getPlazaId(), vehicle.getCategory());
+        if (rate == null) {
+            throw new IllegalArgumentException("Toll rate not configured for this category");
         }
+        long fee = rate.getAmountPaise();
+        boolean paid = wallet.getBalance() >= fee;
+        if (paid) {
+            wallet.debit(fee);
+            wallets.updateBalance(connection, wallet.getWalletId(), wallet.getBalance());
+        }
+        TollTransaction transaction = transactions.insertToll(
+                connection, wallet.getWalletId(), fee, wallet.getBalance(),
+                paid ? TransactionStatus.SUCCESS : TransactionStatus.FAILED,
+                request.getPassageId(), tag.getTagId(), plaza.getDatabaseId(), lane.getLaneId(),
+                paid ? "Toll payment successful" : "Insufficient wallet balance");
+        return new TollReceipt(transaction);
     }
 
     private TollReceipt replayIfPresent(Connection connection, TollRequest request) throws SQLException {
@@ -163,44 +129,12 @@ public class TollPaymentService implements PaymentProcessor {
         if (previous == null) {
             return null;
         }
-        long storedPlazaId;
-        try {
-            storedPlazaId = Long.parseLong(previous.getPlazaId());
-        } catch (NumberFormatException e) {
-            storedPlazaId = 0;
-        }
         boolean sameRequest = previous.getTagId().equals(request.getTagId())
-                && storedPlazaId == plazas.databaseId(request.getPlazaId())
+                && PlazaDAO.databaseId(previous.getPlazaId()) == PlazaDAO.databaseId(request.getPlazaId())
                 && previous.getLaneId().equals(request.getLaneId());
         if (!sameRequest) {
             throw new IllegalArgumentException("Passage ID already used with different request details");
         }
-        TollTransaction replay = new TollTransaction(
-                previous.getTransactionId(),
-                previous.getWalletId(),
-                previous.getAmount(),
-                previous.getBalanceAfter(),
-                TransactionStatus.valueOf(previous.getStatus()),
-                previous.getPassageId(),
-                previous.getTagId(),
-                request.getPlazaId(),
-                previous.getLaneId(),
-                previous.getMessage(),
-                previous.getTimestamp());
-        addTransactionOnce(replay);
-        return new TollReceipt(replay, true);
+        return new TollReceipt(previous, true);
     }
-
-    private void addTransactionOnce(TollTransaction transaction) {
-        synchronized (store) {
-            for (model.Transaction existing : store.getTransactions()) {
-                if (existing instanceof TollTransaction toll
-                        && toll.getPassageId().equals(transaction.getPassageId())) {
-                    return;
-                }
-            }
-            store.addTransaction(transaction);
-        }
-    }
-
 }

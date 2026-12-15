@@ -2,7 +2,6 @@
 package UI;
 
 import model.Money;
-import model.RecordNotFoundException;
 import model.Tag;
 import model.TollTransaction;
 import model.Transaction;
@@ -472,7 +471,7 @@ public class ReportMenu {
             return tag == null
                     ? null
                     : vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
-        } catch (RecordNotFoundException e) {
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }

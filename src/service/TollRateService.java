@@ -5,7 +5,6 @@ import dao.TollRateDAO;
 import database.DBConnection;
 import model.TollRate;
 import model.Vehicle;
-import storage.InMemoryStore;
 
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -13,12 +12,10 @@ import java.util.List;
 
 public class TollRateService {
 
-    private final InMemoryStore store;
     private final PlazaService plazas;
     private final TollRateDAO tollRateDAO;
 
-    public TollRateService(InMemoryStore store, PlazaService plazas) {
-        this.store = store;
+    public TollRateService(PlazaService plazas) {
         this.plazas = plazas;
         this.tollRateDAO = new TollRateDAO();
     }
@@ -35,9 +32,6 @@ public class TollRateService {
         try (Connection connection = DBConnection.getConnection()) {
 
             tollRateDAO.saveOrUpdate(connection, rate);
-
-            // Keep in-memory data synchronized
-            store.setRate(rate);
 
         } catch (SQLException e) {
             throw new IllegalStateException(
@@ -75,11 +69,6 @@ public class TollRateService {
                 }
 
                 connection.commit();
-
-                // Synchronize in-memory store only after database commit succeeds
-                for (TollRate rate : rates) {
-                    store.setRate(rate);
-                }
             } catch (SQLException | RuntimeException e) {
                 try {
                     connection.rollback();

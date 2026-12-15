@@ -1,7 +1,6 @@
 
 package UI;
 
-import model.RecordNotFoundException;
 import model.Role;
 import model.Tag;
 import model.TollLane;
@@ -181,8 +180,6 @@ public class TollMenu {
 
         String passageId = IdGenerator.nextPassageId();
 
-        long tollAmount = rates.calculate(plazaId, vehicle);
-
         System.out.println("\n========== PASSAGE CREATED ==========");
         System.out.println("Passage ID: " + passageId);
         System.out.println("Vehicle: " + vehicle.getRegistrationNumber());
@@ -191,7 +188,6 @@ public class TollMenu {
         System.out.println("Plaza: " + plazaId);
         System.out.println("Lane: " + lane.getLaneId()
                 + " (" + lane.getCategory() + ")");
-        System.out.println("Toll: " + model.Money.format(tollAmount));
 
         TollRequest request = new TollRequest(
                 passageId,
@@ -204,9 +200,11 @@ public class TollMenu {
         TollTransaction transaction = receipt.getTransaction();
 
         System.out.println("\n========== TOLL PAYMENT RESULT ==========");
+        System.out.println("Transaction ID: " + transaction.getTransactionId());
         System.out.println("Passage ID: " + transaction.getPassageId());
         System.out.println("Vehicle: " + vehicle.getRegistrationNumber());
         System.out.println("Category: " + vehicle.getCategory());
+        System.out.println("Toll: " + model.Money.format(transaction.getAmount()));
 
         long deducted = 0;
 
@@ -277,20 +275,26 @@ public class TollMenu {
 
     private String choosePlaza() {
 
-        if (plazas.list().isEmpty()) {
+        List<TollPlaza> available = plazas.list();
+        if (available.isEmpty()) {
             throw new IllegalArgumentException(
                     "No toll plaza is configured.");
         }
 
         System.out.println("\nAvailable toll plazas:");
 
-        for (TollPlaza plaza : plazas.list()) {
+        for (TollPlaza plaza : available) {
             System.out.println(
                     plaza.getPlazaId() + " - " + plaza.getName());
         }
 
-        return input.readRequiredLine("Enter plaza ID: ")
-                .trim().toUpperCase();
+        long selected = plazas.databaseId(input.readRequiredLine("Enter plaza ID: "));
+        for (TollPlaza plaza : available) {
+            if (plaza.getDatabaseId() == selected) {
+                return plaza.getPlazaId();
+            }
+        }
+        throw new IllegalArgumentException("Toll plaza not found");
     }
 
     private void runDistinctSimulation() throws InterruptedException {
@@ -508,6 +512,7 @@ public class TollMenu {
             return;
         }
 
+        plazaId = plaza.getPlazaId();
         System.out.println("\n========== PLAZA DETAILS ==========");
         System.out.println(plaza);
 
@@ -574,17 +579,6 @@ public class TollMenu {
             return null;
         }
         return toll;
-    }
-
-    private Vehicle findVehicleForTag(String tagId) {
-        try {
-            Tag tag = tags.find(tagId);
-            return tag == null
-                    ? null
-                    : vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
-        } catch (RecordNotFoundException e) {
-            return null;
-        }
     }
 
     private void printTollSummary(TollTransaction toll) {

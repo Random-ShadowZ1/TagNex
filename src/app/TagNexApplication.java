@@ -22,7 +22,6 @@ import service.TollPaymentService;
 import service.TollRateService;
 import service.VehicleService;
 import service.WalletService;
-import storage.InMemoryStore;
 import util.InputReader;
 
 public class TagNexApplication {
@@ -39,14 +38,13 @@ public class TagNexApplication {
     }
 
     private static void run(Scanner scanner) {
-        InMemoryStore store = new InMemoryStore();
         OwnerService owners = new OwnerService();
         VehicleService vehicles = new VehicleService();
         WalletService wallets = new WalletService();
         TagService tags = new TagService();
-        PlazaService plazas = new PlazaService(store);
-        TollRateService rates = new TollRateService(store, plazas);
-        PaymentProcessor payments = new TollPaymentService(store, tags, vehicles, wallets, plazas, rates);
+        PlazaService plazas = new PlazaService();
+        TollRateService rates = new TollRateService(plazas);
+        PaymentProcessor payments = new TollPaymentService();
         ReportService reports = new ReportService();
         CSVImportService csvImport = new CSVImportService(rates);
         TollRateMenu tollRateMenu = new TollRateMenu(scanner, rates, csvImport);

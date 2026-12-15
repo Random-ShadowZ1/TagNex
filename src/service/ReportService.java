@@ -1,6 +1,5 @@
 package service;
 
-import dao.PlazaDAO;
 import dao.ReportDAO;
 import dao.TransactionDAO;
 import database.DBConnection;
@@ -11,8 +10,6 @@ import java.util.List;
 import java.util.Map;
 import model.TollTransaction;
 import model.Transaction;
-import model.TransactionStatus;
-import storage.InMemoryStore;
 
 public class ReportService {
 
@@ -20,10 +17,6 @@ public class ReportService {
     private final TransactionDAO transactions = new TransactionDAO();
 
     public ReportService() {
-    }
-
-    public ReportService(InMemoryStore store, VehicleService vehicles,
-                         TagService tagService, PlazaService plazas) {
     }
 
     // 5.1 System Summary (excludes RECHARGE rows and failed toll amounts)
@@ -89,8 +82,7 @@ public class ReportService {
 
     public TollTransaction findTollByTransactionId(String transactionId) {
         try (Connection connection = DBConnection.getConnection()) {
-            TollTransaction toll = transactions.findTollByTransactionId(connection, transactionId);
-            return toll == null ? null : withDisplayPlazaId(toll);
+            return transactions.findTollByTransactionId(connection, transactionId);
         } catch (SQLException e) {
             throw new IllegalStateException("Could not search transaction.", e);
         }
@@ -98,32 +90,9 @@ public class ReportService {
 
     public TollTransaction findTollByPassageId(String passageId) {
         try (Connection connection = DBConnection.getConnection()) {
-            TollTransaction toll = transactions.findTollByPassageId(connection, passageId);
-            return toll == null ? null : withDisplayPlazaId(toll);
+            return transactions.findTollByPassageId(connection, passageId);
         } catch (SQLException e) {
             throw new IllegalStateException("Could not search passage.", e);
         }
-    }
-
-    private TollTransaction withDisplayPlazaId(TollTransaction toll) {
-        String plazaId = toll.getPlazaId();
-        if (plazaId != null && plazaId.matches("[1-9][0-9]*")) {
-            plazaId = PlazaDAO.displayId(Long.parseLong(plazaId));
-        }
-        if (plazaId == null || plazaId.equals(toll.getPlazaId())) {
-            return toll;
-        }
-        return new TollTransaction(
-                toll.getTransactionId(),
-                toll.getWalletId(),
-                toll.getAmount(),
-                toll.getBalanceAfter(),
-                TransactionStatus.valueOf(toll.getStatus()),
-                toll.getPassageId(),
-                toll.getTagId(),
-                plazaId,
-                toll.getLaneId(),
-                toll.getMessage(),
-                toll.getTimestamp());
     }
 }

@@ -9,40 +9,15 @@ import java.sql.SQLException;
 import java.util.List;
 import model.TollLane;
 import model.TollPlaza;
-import model.TollRate;
-import storage.InMemoryStore;
 
 public class PlazaService {
 
-    private final InMemoryStore store;
     private final PlazaDAO plazaDAO;
     private final LaneDAO laneDAO;
 
     public PlazaService() {
-        this(null);
-    }
-
-    public PlazaService(InMemoryStore store) {
-        this.store = store;
         this.plazaDAO = new PlazaDAO();
         this.laneDAO = new LaneDAO();
-        syncStoreFromDatabase();
-    }
-
-    private void syncStoreFromDatabase() {
-        if (store == null) {
-            return;
-        }
-        try (Connection connection = DBConnection.getConnection()) {
-            for (TollPlaza plaza : plazaDAO.findAll(connection)) {
-                store.addPlaza(plaza);
-            }
-            for (TollLane lane : laneDAO.findAll(connection)) {
-                store.addLane(lane);
-            }
-        } catch (SQLException e) {
-            throw new IllegalStateException("Could not load plaza configuration. Check MySQL.", e);
-        }
     }
 
     /**
@@ -51,13 +26,9 @@ public class PlazaService {
      *   L2 -> TRUCK -> Rs. 100.00
      *   L3 -> BUS   -> Rs. 100.00
      */
-    public synchronized TollPlaza add(String name) {
-        return add(null, name);
-    }
-
-    public synchronized TollPlaza add(String id, String name) {
-        if (name == null || name.trim().isEmpty()) {
-            throw new IllegalArgumentException("Plaza name cannot be empty");
+    public TollPlaza add(String name) {
+        if (name == null || name.isBlank() || name.trim().length() > 100) {
+            throw new IllegalArgumentException("Enter a plaza name with 1 to 100 characters.");
         }
 
         String trimmedName = name.trim();
@@ -78,24 +49,16 @@ public class PlazaService {
                 try (PreparedStatement rateStatement = connection.prepareStatement(rateQuery)) {
                     for (int i = 0; i < categories.length; i++) {
                         String laneId = plazaId + "-" + laneNumbers[i];
-                        TollLane lane = laneDAO.save(connection, dbId, laneId, categories[i]);
+                        laneDAO.save(connection, dbId, laneId, categories[i]);
 
                         rateStatement.setLong(1, dbId);
                         rateStatement.setString(2, categories[i]);
                         rateStatement.setLong(3, amountsPaise[i]);
                         rateStatement.executeUpdate();
-
-                        if (store != null) {
-                            store.addLane(lane);
-                            store.setRate(new TollRate(plazaId, categories[i], amountsPaise[i]));
-                        }
                     }
                 }
 
                 connection.commit();
-                if (store != null) {
-                    store.addPlaza(plaza);
-                }
                 return plaza;
             } catch (SQLException | RuntimeException e) {
                 try {

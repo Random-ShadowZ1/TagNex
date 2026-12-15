@@ -48,6 +48,10 @@ public class CSVImportService {
             while ((line = reader.readLine()) != null) {
 
                 lineNumber++;
+                // Some spreadsheet programs write a UTF-8 byte order mark.
+                if (lineNumber == 1 && line.startsWith("\uFEFF")) {
+                    line = line.substring(1);
+                }
 
                 // Skip empty lines
                 if (line.isBlank()) {

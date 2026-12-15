@@ -6,7 +6,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
 import model.Money;
-import model.RecordNotFoundException;
 import model.Tag;
 import model.TollTransaction;
 import model.Vehicle;
@@ -82,8 +81,11 @@ public class ReceiptService {
     private void openSavedReceiptFile(InputReader input) {
         String txId = normalizeTransactionId(
                 input.readRequiredLine("Enter Transaction ID (e.g. TOLL-101): "));
-        String safeId = txId.replaceAll("[^A-Za-z0-9._-]", "_");
-        Path receiptFile = Path.of("receipts", safeId + ".txt");
+        if (!txId.matches("TOLL-[1-9][0-9]{0,18}")) {
+            System.out.println("Enter a valid toll transaction ID.");
+            return;
+        }
+        Path receiptFile = Path.of("receipts", txId + ".txt");
 
         if (!Files.exists(receiptFile)) {
             System.out.println("No saved receipt file found for " + txId + ".");
@@ -133,7 +135,7 @@ public class ReceiptService {
         try {
             Tag tag = tags.find(tagId);
             return tag == null ? null : vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
-        } catch (RecordNotFoundException e) {
+        } catch (IllegalArgumentException e) {
             return null;
         }
     }

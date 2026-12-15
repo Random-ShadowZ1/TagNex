@@ -16,7 +16,7 @@ public class CSVImportTimestampUnitTest {
 
     public static void main(String[] args) throws Exception {
         // Zero-DB stub for TollRateService (constructor does not touch DB)
-        TollRateService stubRateService = new TollRateService(null, null) {
+        TollRateService stubRateService = new TollRateService(null) {
             @Override
             public void requirePlazaExists(String plazaId) {
                 // No-op in-memory validation stub
@@ -40,7 +40,7 @@ public class CSVImportTimestampUnitTest {
         Path tempDir = Files.createTempDirectory("tagnex-csv-ts-");
         Path csvFile = tempDir.resolve("rates.csv");
         try {
-            Files.writeString(csvFile, "PlazaID,Category,Amount\nP1,CAR,80\nP1,BUS,120\n",
+            Files.writeString(csvFile, "\uFEFFPlazaID,Category,Amount\nP1,CAR,80\nP1,BUS,120\n",
                     StandardCharsets.UTF_8);
 
             LocalDateTime before = LocalDateTime.now().minusSeconds(1);

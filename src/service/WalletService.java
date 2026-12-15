@@ -8,11 +8,8 @@ import java.sql.Connection;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
-import model.InvalidInputException;
-import model.RecordNotFoundException;
 import model.Transaction;
 import model.Wallet;
-import storage.InMemoryStore;
 
 public class WalletService {
     private final OwnerDAO owners = new OwnerDAO();
@@ -22,15 +19,10 @@ public class WalletService {
     public WalletService() {
     }
 
-    // Kept for compatibility with the current application constructor.
-    public WalletService(InMemoryStore store) {
-        this();
-    }
-
     public Wallet create(String ownerId) {
         try (Connection connection = DBConnection.getConnection()) {
             if (owners.findById(connection, ownerId) == null) {
-                throw new RecordNotFoundException("Owner not found");
+                throw new IllegalArgumentException("Owner not found");
             }
             return wallets.save(connection, ownerId);
         } catch (SQLException e) {
@@ -43,7 +35,7 @@ public class WalletService {
         try (Connection connection = DBConnection.getConnection()) {
             Wallet wallet = wallets.findById(connection, walletId);
             if (wallet == null) {
-                throw new RecordNotFoundException("Wallet not found");
+                throw new IllegalArgumentException("Wallet not found");
             }
             return wallet;
         } catch (SQLException e) {
@@ -62,7 +54,7 @@ public class WalletService {
     public List<Wallet> byOwner(String ownerId) {
         try (Connection connection = DBConnection.getConnection()) {
             if (owners.findById(connection, ownerId) == null) {
-                throw new RecordNotFoundException("Owner not found");
+                throw new IllegalArgumentException("Owner not found");
             }
             return wallets.findAllByOwnerId(connection, ownerId);
         } catch (SQLException e) {
@@ -73,7 +65,7 @@ public class WalletService {
     public Wallet recharge(String walletId, long amountPaise) {
         validateWalletId(walletId);
         if (amountPaise <= 0) {
-            throw new InvalidInputException("Amount must be positive");
+            throw new IllegalArgumentException("Amount must be positive");
         }
 
         try (Connection connection = DBConnection.getConnection()) {
@@ -82,7 +74,7 @@ public class WalletService {
                 connection.setAutoCommit(false);
                 Wallet wallet = wallets.findByIdForUpdate(connection, walletId);
                 if (wallet == null) {
-                    throw new RecordNotFoundException("Wallet not found");
+                    throw new IllegalArgumentException("Wallet not found");
                 }
 
                 wallet.credit(amountPaise);
@@ -110,7 +102,7 @@ public class WalletService {
         validateWalletId(walletId);
         try (Connection connection = DBConnection.getConnection()) {
             if (wallets.findById(connection, walletId) == null) {
-                throw new RecordNotFoundException("Wallet not found");
+                throw new IllegalArgumentException("Wallet not found");
             }
             return transactions.findByWalletId(connection, walletId);
         } catch (SQLException e) {
@@ -120,7 +112,7 @@ public class WalletService {
 
     public List<Wallet> lowBalance(long thresholdPaise) {
         if (thresholdPaise < 0) {
-            throw new InvalidInputException("Balance threshold cannot be negative");
+            throw new IllegalArgumentException("Balance threshold cannot be negative");
         }
         try (Connection connection = DBConnection.getConnection()) {
             return wallets.findAll(connection).stream()
@@ -134,7 +126,7 @@ public class WalletService {
     private void validateWalletId(String walletId) {
         if (walletId == null
                 || !walletId.trim().toUpperCase(Locale.ROOT).matches("WAL-[1-9][0-9]{0,18}")) {
-            throw new InvalidInputException("Enter a valid wallet ID.");
+            throw new IllegalArgumentException("Enter a valid wallet ID.");
         }
     }
 }

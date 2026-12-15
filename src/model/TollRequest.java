@@ -1,6 +1,8 @@
 
 package model;
 
+import java.util.Locale;
+
 public class TollRequest {
     private final String passageId;
     private final String tagId;
@@ -19,13 +21,13 @@ public class TollRequest {
     private String validateId(String id, String fieldName) {
 
         if (id == null) {
-            throw new InvalidInputException(fieldName + " cannot be empty");
+            throw new IllegalArgumentException(fieldName + " cannot be empty");
         }
 
-        id = id.trim().toUpperCase();
+        id = id.trim().toUpperCase(Locale.ROOT);
 
         if (!id.matches("[A-Z0-9-]{1,40}")) {
-            throw new InvalidInputException(
+            throw new IllegalArgumentException(
                     fieldName + " must contain 1-40 letters, digits or hyphens"
             );
         }

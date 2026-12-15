@@ -42,7 +42,6 @@ public class TransactionDAO {
             String passageId,
             String tagId,
             long plazaDatabaseId,
-            String plazaId,
             String laneId,
             String message) throws SQLException {
 
@@ -90,7 +89,7 @@ public class TransactionDAO {
                             status,
                             passageId,
                             tagId.trim().toUpperCase(Locale.ROOT),
-                            plazaId.trim(),
+                            PlazaDAO.displayId(plazaDatabaseId),
                             laneId,
                             message,
                             savedTime(connection, id));
@@ -218,12 +217,12 @@ public class TransactionDAO {
         if (passageId == null || passageId.isBlank()) {
             return null;
         }
-        passageId = passageId.trim();
+        passageId = passageId.trim().toUpperCase(Locale.ROOT);
         String query = "SELECT * FROM transactions "
                 + "WHERE tx_type = 'TOLL' AND passage_id = ?";
 
         try (PreparedStatement ps = connection.prepareStatement(query)) {
-            ps.setString(1, passageId.trim());
+            ps.setString(1, passageId);
 
             try (ResultSet rs = ps.executeQuery()) {
                 if (rs.next()) {
@@ -244,7 +243,7 @@ public class TransactionDAO {
 
         String id = transactionId.trim().toUpperCase(Locale.ROOT);
 
-        if (!id.startsWith("TOLL-")) {
+        if (!id.matches("TOLL-[1-9][0-9]{0,18}")) {
             return null;
         }
 
@@ -312,7 +311,7 @@ public class TransactionDAO {
             String storedTagId = rs.wasNull() ? null : "TAG-" + tagId;
 
             long plazaId = rs.getLong("plaza_id");
-            String storedPlazaId = rs.wasNull() ? null : Long.toString(plazaId);
+            String storedPlazaId = rs.wasNull() ? null : PlazaDAO.displayId(plazaId);
 
             return new TollTransaction(
                     transactionId,

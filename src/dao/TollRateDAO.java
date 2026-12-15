@@ -20,14 +20,8 @@ public class TollRateDAO {
         List<TollRate> rates = new ArrayList<>();
 
         String query =
-                "SELECT r.plaza_id, r.category, r.amount_paise, "
-                        + "COALESCE(MIN(SUBSTRING_INDEX(l.lane_id, '-L', 1)), "
-                        + "CONCAT('P', r.plaza_id)) AS display_plaza_id "
-                        + "FROM toll_rates r "
-                        + "LEFT JOIN toll_lanes l "
-                        + "ON r.plaza_id = l.plaza_id AND r.category = l.category "
-                        + "GROUP BY r.plaza_id, r.category, r.amount_paise "
-                        + "ORDER BY r.plaza_id, r.category";
+                "SELECT plaza_id, category, amount_paise FROM toll_rates "
+                        + "ORDER BY plaza_id, category";
 
         try (PreparedStatement ps = connection.prepareStatement(query);
              ResultSet rs = ps.executeQuery()) {
@@ -46,18 +40,11 @@ public class TollRateDAO {
             throws SQLException {
 
         List<TollRate> rates = new ArrayList<>();
-        long databaseId = toDatabaseId(connection, plazaId);
+        long databaseId = toDatabaseId(plazaId);
 
         String query =
-                "SELECT r.plaza_id, r.category, r.amount_paise, "
-                        + "COALESCE(MIN(SUBSTRING_INDEX(l.lane_id, '-L', 1)), "
-                        + "CONCAT('P', r.plaza_id)) AS display_plaza_id "
-                        + "FROM toll_rates r "
-                        + "LEFT JOIN toll_lanes l "
-                        + "ON r.plaza_id = l.plaza_id AND r.category = l.category "
-                        + "WHERE r.plaza_id = ? "
-                        + "GROUP BY r.plaza_id, r.category, r.amount_paise "
-                        + "ORDER BY r.category";
+                "SELECT plaza_id, category, amount_paise FROM toll_rates "
+                        + "WHERE plaza_id = ? ORDER BY category";
 
         try (PreparedStatement ps = connection.prepareStatement(query)) {
 
@@ -79,18 +66,12 @@ public class TollRateDAO {
             String plazaId,
             String category) throws SQLException {
 
-        long databaseId = toDatabaseId(connection, plazaId);
+        long databaseId = toDatabaseId(plazaId);
         String normalizedCategory = normalizeCategory(category);
 
         String query =
-                "SELECT r.plaza_id, r.category, r.amount_paise, "
-                        + "COALESCE(MIN(SUBSTRING_INDEX(l.lane_id, '-L', 1)), "
-                        + "CONCAT('P', r.plaza_id)) AS display_plaza_id "
-                        + "FROM toll_rates r "
-                        + "LEFT JOIN toll_lanes l "
-                        + "ON r.plaza_id = l.plaza_id AND r.category = l.category "
-                        + "WHERE r.plaza_id = ? AND r.category = ? "
-                        + "GROUP BY r.plaza_id, r.category, r.amount_paise";
+                "SELECT plaza_id, category, amount_paise FROM toll_rates "
+                        + "WHERE plaza_id = ? AND category = ?";
 
         try (PreparedStatement ps = connection.prepareStatement(query)) {
 
@@ -116,7 +97,7 @@ public class TollRateDAO {
             throw new IllegalArgumentException("Toll rate cannot be null.");
         }
 
-        long databaseId = toDatabaseId(connection, rate.getPlazaId());
+        long databaseId = toDatabaseId(rate.getPlazaId());
         String category = normalizeCategory(rate.getCategory());
 
         if (rate.getAmountPaise() <= 0) {
@@ -128,7 +109,7 @@ public class TollRateDAO {
                         + "(plaza_id, category, amount_paise) "
                         + "VALUES (?, ?, ?) "
                         + "ON DUPLICATE KEY UPDATE "
-                        + "amount_paise = VALUES(amount_paise), "
+                        + "amount_paise = ?, "
                         + "updated_at = CURRENT_TIMESTAMP";
 
         try (PreparedStatement ps = connection.prepareStatement(query)) {
@@ -136,6 +117,7 @@ public class TollRateDAO {
             ps.setLong(1, databaseId);
             ps.setString(2, category);
             ps.setLong(3, rate.getAmountPaise());
+            ps.setLong(4, rate.getAmountPaise());
 
             ps.executeUpdate();
         }
@@ -145,40 +127,19 @@ public class TollRateDAO {
     private TollRate readRate(ResultSet rs) throws SQLException {
 
         return new TollRate(
-                rs.getString("display_plaza_id"),
+                PlazaDAO.displayId(rs.getLong("plaza_id")),
                 rs.getString("category"),
                 rs.getLong("amount_paise")
         );
     }
 
     // Convert display ID (P1) into database ID (1)
-    private long toDatabaseId(
-            Connection connection, String plazaId)
-            throws SQLException {
-
-        if (plazaId == null || plazaId.isBlank()) {
-            throw new SQLException("Invalid plaza ID.");
+    private long toDatabaseId(String plazaId) {
+        long id = PlazaDAO.databaseId(plazaId);
+        if (id == 0) {
+            throw new IllegalArgumentException("Invalid plaza ID.");
         }
-
-        String normalizedId = plazaId.trim().toUpperCase(Locale.ROOT);
-
-        String query =
-                "SELECT plaza_id FROM toll_lanes "
-                        + "WHERE lane_id LIKE ? LIMIT 1";
-
-        try (PreparedStatement ps = connection.prepareStatement(query)) {
-
-            ps.setString(1, normalizedId + "-L%");
-
-            try (ResultSet rs = ps.executeQuery()) {
-
-                if (rs.next()) {
-                    return rs.getLong("plaza_id");
-                }
-            }
-        }
-
-        throw new SQLException("Plaza not found: " + plazaId);
+        return id;
     }
 
     // Validate vehicle category

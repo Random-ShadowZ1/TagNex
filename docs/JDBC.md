@@ -1,57 +1,73 @@
-# JDBC guide for TagNex
+# TagNex database checks
 
-Follow [the setup steps](../README.md#getting-started) on each laptop. Run [schema.sql](../database/schema.sql) in Workbench before the connection test. Use `tagnex_phase2` in `db.properties`. The earlier `tagnex` database stays separate. Re-running the script keeps Phase 2 data. For Java properties, escape a literal backslash as `\\`. Use a local database account with access to TagNex.
+Follow [Getting started](../README.md#getting-started) to configure MySQL. [DBConnection](../src/database/DBConnection.java) reads `db.properties` from the working directory. Opening the login screen alone does not test the connection.
 
-## Local demo accounts
+Use a separate MySQL Workbench tab with auto-commit enabled. All queries below are read-only.
 
-Run `.\run.cmd` and choose **3** once per database. Log in with **1** and open **8 → 1** to add operators. Use **7** to log out and **2** to sign in as an operator. Use dummy passwords only. The local demo stores app passwords as plain text. Keep MySQL credentials in the ignored `db.properties` file.
-
-## From the terminal to MySQL
-
-1. Windows runs [run.cmd](../run.cmd). The batch script compiles the app with `javac` and starts [TagNexApplication.main](../src/app/TagNexApplication.java) with `java`.
-2. [PlazaService](../src/service/PlazaService.java) loads saved plazas, lanes and rates before the login screen. If startup fails, check MySQL and the URL first.
-3. [LoginMenu](../src/UI/LoginMenu.java) takes input. [AuthService](../src/service/AuthService.java) opens a JDBC connection. [UserDAO](../src/dao/UserDAO.java) checks the selected role and credentials. The dashboard uses [Role](../src/model/Role.java) to decide which menus can open.
-4. Try **1 → 1**. [RegistrationMenu](../src/UI/RegistrationMenu.java) reads a name, [OwnerService](../src/service/OwnerService.java) validates it and [OwnerDAO](../src/dao/OwnerDAO.java) inserts it. MySQL generates the number shown as `OWN-1`, for example.
-
-## When does the data save?
-
-| Action | When another connection can see it |
-| --- | --- |
-| Register an account, owner or vehicle, create a wallet or issue a tag | JDBC auto-commit saves each successful insert. |
-| Recharge a wallet or pay a toll | The service commits the balance and history together. An insufficient balance records a failed toll without deducting money. |
-| Add a plaza or import CSV rates | The service commits all related rows together. A database error rolls the operation back. |
-| Export a receipt | Java writes a text file under `receipts/`. Exporting again does not charge the vehicle. |
-
-Leave TagNex open. Run these queries in a separate Workbench connection with auto-commit on. Register an owner or recharge a wallet, then run the queries again. The result grid shows the rows as of the last query. No logout or exit is needed.
+## Confirm the database and tables
 
 ```sql
 USE tagnex_phase2;
-SELECT user_id, username, role FROM users;
-SELECT owner_id, name FROM owners ORDER BY owner_id DESC;
-SELECT wallet_id, balance_paise FROM wallets;
-SELECT transaction_id, tx_type, amount_paise, status FROM transactions ORDER BY transaction_id DESC;
+SELECT DATABASE() AS active_database;
+SHOW TABLES;
 ```
 
-## One operation per connection
+[The schema](../database/schema.sql) defines nine tables.
 
-[OwnerDAO](../src/dao/OwnerDAO.java) shows the pattern. A service owns the connection. A DAO closes the statements and results it creates.
+| Tables | What to check |
+| --- | --- |
+| `users` | One admin and any registered operators |
+| `owners`, `vehicles` | Each registration belongs to one owner |
+| `wallets`, `tags` | A vehicle can have one tag. Several tags can share a wallet. |
+| `toll_plazas`, `toll_lanes`, `toll_rates` | Each new plaza gets one lane and one rate per category |
+| `transactions` | Recharges and tolls share a history. Only tolls have a passage ID. |
 
-```java
-try (Connection connection = DBConnection.getConnection()) {
-    OwnerDAO owners = new OwnerDAO();
-    Owner owner = owners.findById(connection, "OWN-12");
-    // A missing owner returns null. Database errors throw SQLException.
-}
+## Check a wallet after a payment
+
+For `WAL-101`, query the numeric key `101`. Change the number in both queries for a different wallet.
+
+```sql
+SELECT wallet_id, owner_id, balance_paise / 100 AS balance_rupees
+FROM wallets
+WHERE wallet_id = 101;
+
+SELECT transaction_id, tx_type, status, passage_id,
+       amount_paise / 100 AS amount_rupees,
+       balance_after_paise / 100 AS balance_after_rupees, created_at
+FROM transactions
+WHERE wallet_id = 101
+ORDER BY created_at DESC, transaction_id DESC;
 ```
 
-Bind input with `PreparedStatement`. Call `executeQuery()` for reads and check the row count from `executeUpdate()` for writes. Read generated IDs with `getGeneratedKeys()`. Store numeric IDs and format them for display in Java, for example `OWN-12`, `WAL-101`, `TAG-101`, `P1` and `TXN-101`. Use `OwnerDAO.databaseId("OWN-12")` to get 12. Invalid IDs give 0. Vehicle registration is the vehicle key. A lane such as `P1-L1` belongs to a plaza.
+After a successful recharge or toll, the latest balance in history should match the wallet. A failed toll records the attempted fee and leaves the balance unchanged. A matching retry returns the original transaction without adding a row.
 
-## Shared rules
+## Verify the collection report
 
-- **Aarzoo** owns wallets and tags. Verify owner and vehicle ownership. Use long paise. Give every worker a fresh connection.
-- **Khwaish** owns rates and transactions. Recharges and tolls share `transactions`. For a payment or recharge, turn off auto-commit, lock the wallet with `SELECT ... FOR UPDATE`, then update the balance and write history on the same connection. Commit both changes together. Roll back on exceptions.
-- Each new toll passage gets one UUID. Reuse it on retries. After a duplicate, roll back and compare tag, plaza and lane before returning the original result. Recharge rows leave passage, tag, plaza and lane null.
-- **Piyush** owns plazas, lanes and report queries. Only successful tolls contribute to revenue. Failed tolls keep the attempted fee and deduct zero. Use inclusive start and exclusive end timestamps for date filters.
-- **Lovish** owns the schema, connection, accounts, access checks and registration. Keep the dashboard numbers stable. Admin has menus 1–6 and 8. Operator has 1, 2 and 4. Check restricted choices even when hidden.
+```sql
+SELECT COUNT(*) AS tolls,
+       COUNT(CASE WHEN status = 'SUCCESS' THEN 1 END) AS successful,
+       COUNT(CASE WHEN status = 'FAILED' THEN 1 END) AS failed,
+       COALESCE(SUM(CASE WHEN status = 'SUCCESS' THEN amount_paise END), 0) / 100 AS revenue_rupees
+FROM transactions
+WHERE tx_type = 'TOLL';
 
-Before merging, run the connection check on another laptop and restart the app to verify saved records. Test menu 8 with an admin and verify that an operator cannot open it.
+SELECT CONCAT('P', plaza_id) AS plaza, SUM(amount_paise) / 100 AS revenue_rupees
+FROM transactions
+WHERE tx_type = 'TOLL' AND status = 'SUCCESS'
+GROUP BY plaza_id
+ORDER BY revenue_rupees DESC;
+```
+
+Compare these results with menus `5.1` and `5.2`. The untouched [demo dataset](../README.md#demo-data) has 14 tolls and ₹1,185 in revenue. Loading that dataset clears existing business records. These checks work on your current data without a reset.
+
+## Check a duplicate passage
+
+Run `6.2` with an active tag and a funded wallet. Substitute the passage ID shown in the terminal.
+
+```sql
+SELECT transaction_id, passage_id, tag_id, plaza_id, lane_id, status, created_at
+FROM transactions
+WHERE passage_id = 'PSG-115';
+```
+
+Expect one row for the five workers. [TollPaymentService](../src/service/TollPaymentService.java) holds a shared lock on the tag and an update lock on the wallet while processing the passage. Each worker uses its own connection. The sequential ID counter is local to the Java process, so use a single running copy of the app per database.

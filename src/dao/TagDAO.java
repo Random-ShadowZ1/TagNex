@@ -48,12 +48,22 @@ public class TagDAO {
     }
 
     public Tag findById(Connection connection, String tagId) throws SQLException {
+        return findById(connection, tagId, false);
+    }
+
+    // Hold the tag status stable until the payment transaction finishes.
+    public Tag findForPayment(Connection connection, String tagId) throws SQLException {
+        return findById(connection, tagId, true);
+    }
+
+    private Tag findById(Connection connection, String tagId, boolean lock) throws SQLException {
         long id = tagDatabaseId(tagId);
         if (id == 0) {
             return null;
         }
 
-        String query = "SELECT tag_id, registration_number, wallet_id, status FROM tags WHERE tag_id = ?";
+        String query = "SELECT tag_id, registration_number, wallet_id, status FROM tags WHERE tag_id = ?"
+                + (lock ? " FOR SHARE" : "");
         try (PreparedStatement preparedStatement = connection.prepareStatement(query)) {
             preparedStatement.setLong(1, id);
             try (ResultSet resultSet = preparedStatement.executeQuery()) {

@@ -11,7 +11,7 @@ public class TollReceipt {
 
     public TollReceipt(TollTransaction transaction, boolean replay) {
         if (transaction == null) {
-            throw new InvalidInputException("Transaction cannot be null");
+            throw new IllegalArgumentException("Transaction cannot be null");
         }
 
         this.transaction = transaction;

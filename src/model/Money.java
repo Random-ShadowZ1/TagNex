@@ -1,24 +1,23 @@
 package model;
 
-public class Money {
-  public static String format(long amount){
-      long rupees = amount / 100;
-      long paise = amount % 100;
+import java.math.BigDecimal;
 
-      if(paise < 10){
-          return "Rs. " + rupees + ".0" + paise;
-      }
-
-      return "Rs. " + rupees + "." + paise;
-  }
-
-    public static long parse(String amount) {
-
-        amount = amount.trim();
-
-        java.math.BigDecimal value = new java.math.BigDecimal(amount);
-
-        return value.movePointRight(2).longValueExact();
+public final class Money {
+    private Money() {
     }
 
+    public static String format(long paise) {
+        return "Rs. " + BigDecimal.valueOf(paise, 2).toPlainString();
+    }
+
+    public static long parse(String amount) {
+        if (amount == null || amount.isBlank()) {
+            throw new IllegalArgumentException("Enter an amount in rupees.");
+        }
+        try {
+            return new BigDecimal(amount.trim()).scaleByPowerOfTen(2).longValueExact();
+        } catch (NumberFormatException | ArithmeticException e) {
+            throw new IllegalArgumentException("Enter a valid rupee amount in whole paise, for example 80.50.");
+        }
+    }
 }

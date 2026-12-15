@@ -14,11 +14,11 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
 import model.Owner;
 import model.Tag;
-import model.TagInactiveException;
 import model.TagStatus;
 import model.TollPlaza;
 import model.TollReceipt;
@@ -27,13 +27,16 @@ import model.TollTransaction;
 import model.Vehicle;
 import model.Wallet;
 import service.OwnerService;
+import service.AnalyticsService;
+import service.CSVImportService;
 import service.PlazaService;
+import service.ReportService;
 import service.TagService;
 import service.TollPaymentService;
 import service.TollRateService;
 import service.VehicleService;
 import service.WalletService;
-import storage.InMemoryStore;
+import thread.TollSimulation;
 
 public class TollPaymentIsolatedTest {
 
@@ -109,9 +112,7 @@ public class TollPaymentIsolatedTest {
             }
 
             // 5. Launch child JVM with Cwd = tempDir so every DBConnection.getConnection() uses tagnex_test
-            String classpath = projectRoot.resolve("out").resolve("production").resolve("TagNex")
-                    + System.getProperty("path.separator")
-                    + projectRoot.resolve("lib").resolve("mysql-connector-j-26.10.0.jar");
+            String classpath = resolveChildClasspath();
 
             ProcessBuilder pb = new ProcessBuilder(
                     "java", "-cp", classpath, "TollPaymentIsolatedTest", "--child");
@@ -157,7 +158,7 @@ public class TollPaymentIsolatedTest {
             }
         }
 
-        // Verify original tagnex database still has 0 rows in all 8 domain tables
+        // Report existing domain data without assuming the original database is empty.
         verifyOriginalDatabaseUntouched(origUrl, username, password);
     }
 
@@ -168,15 +169,13 @@ public class TollPaymentIsolatedTest {
             System.out.println("ISOLATION VERIFIED: DBConnection.getConnection() -> " + TARGET_DB);
         }
 
-        InMemoryStore store = new InMemoryStore();
         OwnerService ownerService = new OwnerService();
         VehicleService vehicleService = new VehicleService();
-        WalletService walletService = new WalletService(store);
-        TagService tagService = new TagService(store, vehicleService, walletService);
-        PlazaService plazaService = new PlazaService(store);
-        TollRateService rateService = new TollRateService(store, plazaService);
-        TollPaymentService paymentService = new TollPaymentService(
-                store, tagService, vehicleService, walletService, plazaService, rateService);
+        WalletService walletService = new WalletService();
+        TagService tagService = new TagService();
+        PlazaService plazaService = new PlazaService();
+        TollRateService rateService = new TollRateService(plazaService);
+        TollPaymentService paymentService = new TollPaymentService();
 
         // Setup test records in tagnex_test
         Owner owner = ownerService.registerOwner("Isolated Test Owner");
@@ -184,7 +183,7 @@ public class TollPaymentIsolatedTest {
         Wallet wallet = walletService.create(owner.getOwnerId());
         wallet = walletService.recharge(wallet.getWalletId(), 15000); // Rs. 150.00
         Tag tag = tagService.issue(car.getRegistrationNumber(), wallet.getWalletId());
-        TollPlaza plaza = plazaService.add("P1", "Isolated Audit Plaza");
+        TollPlaza plaza = plazaService.add("Isolated Audit Plaza");
         // PlazaService.add creates P1-L1 (CAR, 8000), P1-L2 (TRUCK, 10000), P1-L3 (BUS, 10000)
 
         long initialBalance = walletService.find(wallet.getWalletId()).getBalance();
@@ -222,7 +221,7 @@ public class TollPaymentIsolatedTest {
         System.out.println("PASS [3. Duplicate Passage Replay]: Replay=true, Balance=" + balAfter3 + ", TollTxCount=" + txCount3);
 
         // Scenario 4: Conflicting duplicate passage (same passageId & tagId, valid second plaza P2 + CAR lane P2-L1)
-        TollPlaza plaza2 = plazaService.add("P2", "Second Audit Plaza");
+        TollPlaza plaza2 = plazaService.add("Second Audit Plaza");
         boolean conflictRejected = false;
         try {
             paymentService.process(new TollRequest("PSG-ISO-1", tag.getTagId(), plaza2.getPlazaId(), "P2-L1"));
@@ -237,17 +236,23 @@ public class TollPaymentIsolatedTest {
 
         // Scenario 5: Inactive FASTag
         tagService.setStatus(tag.getTagId(), TagStatus.BLOCKED);
+        TollReceipt blockedReplay = paymentService.process(
+                new TollRequest("PSG-ISO-1", tag.getTagId(), "1", "P1-L1"));
+        assertTrue(blockedReplay.isReplay()
+                && blockedReplay.getTransaction().getTransactionId().equals(r1.getTransaction().getTransactionId()),
+                "Blocking a tag must not change an existing passage result");
         boolean inactiveRejected = false;
         try {
             paymentService.process(new TollRequest("PSG-ISO-3", tag.getTagId(), plaza.getPlazaId(), "P1-L1"));
-        } catch (TagInactiveException expected) {
-            inactiveRejected = true;
+        } catch (IllegalStateException expected) {
+            inactiveRejected = expected.getMessage() != null
+                    && expected.getMessage().contains("blocked");
         }
-        assertTrue(inactiveRejected, "Blocked tag must throw TagInactiveException");
+        assertTrue(inactiveRejected, "Blocked tag must throw IllegalStateException");
         long balAfter5 = walletService.find(wallet.getWalletId()).getBalance();
         int txCount5 = countTollTransactions();
         assertTrue(balAfter5 == 7000 && txCount5 == 2, "Inactive tag must not alter balance or tx count");
-        System.out.println("PASS [5. Inactive FASTag]: Rejected with TagInactiveException, Balance=" + balAfter5 + ", TollTxCount=" + txCount5);
+        System.out.println("PASS [5. Inactive FASTag]: Rejected with IllegalStateException, Balance=" + balAfter5 + ", TollTxCount=" + txCount5);
 
         // Scenario 6: Invalid plaza and invalid lane (with ACTIVE tag)
         tagService.setStatus(tag.getTagId(), TagStatus.ACTIVE);
@@ -278,6 +283,72 @@ public class TollPaymentIsolatedTest {
                 "Receipt transaction details mismatch");
         System.out.println("PASS [7. TollReceipt Verification]: TxId=" + receiptTx.getTransactionId()
                 + ", Amount=" + receiptTx.getAmount() + ", BalanceAfter=" + receiptTx.getBalanceAfter());
+
+        verifyRateImport(rateService);
+        walletService.recharge(wallet.getWalletId(), 20000);
+        TollReceipt failedReplay = paymentService.process(
+                new TollRequest("PSG-ISO-2", tag.getTagId(), "P1", "P1-L1"));
+        assertTrue(failedReplay.isReplay() && "FAILED".equals(failedReplay.getTransaction().getStatus())
+                && failedReplay.getTransaction().getAmount() == 8000,
+                "A recharge and rate change must not turn a failed passage into a charge");
+
+        TollRequest request = new TollRequest("PSG-CONCURRENT", tag.getTagId(), "1", "P1-L1");
+        List<TollReceipt> receipts = Collections.synchronizedList(new ArrayList<>());
+        TollSimulation simulation = new TollSimulation(passage -> {
+            TollReceipt receipt = paymentService.process(passage);
+            receipts.add(receipt);
+            return receipt;
+        });
+        simulation.runDuplicatePassage(request, 5);
+        assertTrue(receipts.size() == 5 && receipts.stream().filter(TollReceipt::isReplay).count() == 4,
+                "Five workers must produce one payment and four replays");
+        TollTransaction winner = receipts.get(0).getTransaction();
+        for (TollReceipt receipt : receipts) {
+            TollTransaction tx = receipt.getTransaction();
+            assertTrue("SUCCESS".equals(tx.getStatus()) && "P1".equals(tx.getPlazaId())
+                    && tx.getTransactionId().equals(winner.getTransactionId())
+                    && tx.getTimestamp().equals(winner.getTimestamp()) && tx.getAmount() == 9050,
+                    "All workers must return the same saved transaction");
+        }
+        assertTrue(countTollTransactions() == 3 && walletService.find(wallet.getWalletId()).getBalance() == 17950,
+                "Concurrent retries must deduct the updated fee exactly once");
+        System.out.println("PASS [9. Concurrent passage and failed retry]");
+
+        ReportService reports = new ReportService();
+        var history = reports.tollsByDateRange(receiptTx.getTimestamp().toLocalDate(), winner.getTimestamp().toLocalDate());
+        assertTrue(history.size() == 3 && reports.collectionForRange(history) == 17050
+                && reports.summary().get("Toll_Collection") == 17050
+                && reports.collectionsByPlaza().get("P1") == 17050
+                && reports.collectionsByCategory().get("CAR") == 17050
+                && new AnalyticsService().top3Plazas(history).get(0).getValue() == 17050,
+                "Failed tolls, replays and recharges must not inflate revenue");
+        assertTrue(reports.tollHistory("P1", "CAR", "FAILED").size() == 1,
+                "Filtered history must retain the failed attempt");
+        System.out.println("PASS [10. Date, category, plaza and analytics totals]");
+    }
+
+    private static void verifyRateImport(TollRateService rates) throws IOException {
+        CSVImportService importer = new CSVImportService(rates);
+        Path csv = Files.createTempFile("tagnex-rates-", ".csv");
+        try {
+            Files.writeString(csv, "PlazaID,Category,Amount\n1,CAR,90.50\nP1,BUS,110\n");
+            assertTrue(importer.importRates(csv.toString()) == 2
+                    && rates.getRateAmount("P1", "CAR") == 9050 && rates.getRateAmount("1", "BUS") == 11000,
+                    "Numeric and prefixed plaza IDs must use the same rates");
+            var importedAt = importer.getLastImportTime();
+            Files.writeString(csv, "P1,CAR,75\nP1,BUS,0\n");
+            try {
+                importer.importRates(csv.toString());
+                throw new AssertionError("Expected invalid CSV to fail");
+            } catch (IOException expected) {
+                assertTrue(expected.getMessage().contains("line 2"), "Missing CSV line number");
+            }
+            assertTrue(rates.getRateAmount("P1", "CAR") == 9050 && importedAt.equals(importer.getLastImportTime()),
+                    "Rejected CSV must preserve rates and timestamp");
+            System.out.println("PASS [8. CSV import and invalid batch rejection]");
+        } finally {
+            Files.deleteIfExists(csv);
+        }
     }
 
     private static int countTollTransactions() throws SQLException {
@@ -404,6 +475,22 @@ public class TollPaymentIsolatedTest {
         return queryStart < 0
                 ? url.substring(0, slashAfterHost + 1) + newDb
                 : url.substring(0, slashAfterHost + 1) + newDb + url.substring(queryStart);
+    }
+
+    private static String resolveChildClasspath() {
+        String sep = System.getProperty("path.separator");
+        String[] entries = System.getProperty("java.class.path", "").split(java.util.regex.Pattern.quote(sep));
+        StringBuilder resolved = new StringBuilder();
+        for (String entry : entries) {
+            if (entry.isBlank()) {
+                continue;
+            }
+            if (resolved.length() > 0) {
+                resolved.append(sep);
+            }
+            resolved.append(Path.of(entry).toAbsolutePath());
+        }
+        return resolved.toString();
     }
 
     private static void assertTrue(boolean condition, String message) {

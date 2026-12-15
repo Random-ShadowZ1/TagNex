@@ -18,8 +18,13 @@ sources.txt
 /docs/JDBC_Notes.md
 /docs/JdbcLab.java
 
-# Local exports and team planning files
-/output/
+# Additional local tests (already tracked tests remain in Git)
+/tests/
+
+# Generated on the first receipt export
 /receipts/
+
+# Local practice material, exports and team planning files
+/output/
 /PIYUSH_WORK_PLAN.md
 /PIYUSH_PROGRESS.md
