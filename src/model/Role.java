@@ -6,7 +6,7 @@ public enum Role {
     public boolean canOpen(String choice) {
         return switch (choice) {
             case "1", "2", "4" -> true;
-            case "3", "5", "6" -> this == ADMIN;
+            case "3", "5", "6", "8" -> this == ADMIN;
             default -> false;
         };
     }

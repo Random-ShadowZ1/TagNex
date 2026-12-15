@@ -110,23 +110,27 @@ public class PlazaService {
      *   L2 -> TRUCK -> Rs. 100.00
      *   L3 -> BUS   -> Rs. 100.00
      */
+    public synchronized TollPlaza add(String name) {
+        return add(null, name);
+    }
+
     public synchronized TollPlaza add(String id, String name) {
-        if (id == null || id.trim().isEmpty()) {
-            throw new IllegalArgumentException("Plaza ID cannot be empty");
-        }
         if (name == null || name.trim().isEmpty()) {
             throw new IllegalArgumentException("Plaza name cannot be empty");
         }
 
-        String normalizedId = id.trim().toUpperCase(Locale.ROOT);
+        String requestedId = (id == null || id.trim().isEmpty())
+                ? null
+                : id.trim().toUpperCase(Locale.ROOT);
 
-        if (store.getPlaza(normalizedId) != null) {
+        if (requestedId != null && store.getPlaza(requestedId) != null) {
             throw new IllegalArgumentException("Plaza ID already exists");
         }
 
-        long databaseId = saveToDatabase(name.trim(), normalizedId);
-        TollPlaza plaza = new TollPlaza(normalizedId, name.trim());
-        databasePlazaIds.put(normalizedId, databaseId);
+        long databaseId = saveToDatabase(name.trim(), requestedId);
+        String displayId = requestedId != null ? requestedId : "P" + databaseId;
+        TollPlaza plaza = new TollPlaza(displayId, name.trim());
+        databasePlazaIds.put(displayId, databaseId);
         store.addPlaza(plaza);
 
         addStandardLane(plaza, "L1", "CAR", "80");
@@ -147,7 +151,7 @@ public class PlazaService {
         return id;
     }
 
-    private long saveToDatabase(String name, String plazaId) {
+    private long saveToDatabase(String name, String requestedPlazaId) {
         try (Connection connection = DBConnection.getConnection()) {
             boolean originalAutoCommit = connection.getAutoCommit();
             try {
@@ -166,6 +170,13 @@ public class PlazaService {
                         }
                         databaseId = keys.getLong(1);
                     }
+                }
+
+                String plazaId = requestedPlazaId != null
+                        ? requestedPlazaId
+                        : "P" + databaseId;
+                if (store.getPlaza(plazaId) != null) {
+                    throw new IllegalArgumentException("Plaza ID already exists: " + plazaId);
                 }
 
                 String[] categories = {"CAR", "TRUCK", "BUS"};

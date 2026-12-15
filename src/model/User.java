@@ -1,18 +1,19 @@
 package model;
 
+// Only these details are needed after login or in the employee list.
 public class User {
+    private final long id;
     private final String username;
     private final Role role;
-    private final byte[] passwordHash;
-    private final byte[] salt;
-    private final int iterations;
 
-    public User(String username, Role role, byte[] passwordHash, byte[] salt, int iterations) {
+    public User(long id, String username, Role role) {
+        this.id = id;
         this.username = username;
         this.role = role;
-        this.passwordHash = passwordHash.clone();
-        this.salt = salt.clone();
-        this.iterations = iterations;
+    }
+
+    public long getId() {
+        return id;
     }
 
     public String getUsername() {
@@ -21,17 +22,5 @@ public class User {
 
     public Role getRole() {
         return role;
-    }
-
-    public byte[] getPasswordHash() {
-        return passwordHash.clone();
-    }
-
-    public byte[] getSalt() {
-        return salt.clone();
-    }
-
-    public int getIterations() {
-        return iterations;
     }
 }

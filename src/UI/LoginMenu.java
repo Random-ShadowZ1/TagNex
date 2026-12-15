@@ -2,9 +2,11 @@ package UI;
 
 import java.io.Console;
 import java.sql.SQLException;
-import java.util.Arrays;
+import java.util.List;
+import java.util.NoSuchElementException;
 import java.util.Scanner;
 import model.Role;
+import model.User;
 import service.AuthService;
 
 public class LoginMenu {
@@ -16,45 +18,104 @@ public class LoginMenu {
         this.auth = auth;
     }
 
-    public Role run() {
+    public User run() {
         while (true) {
             System.out.println("\n=== TagNex ===");
-            System.out.println("1. Login");
+            System.out.println("1. Admin Login");
+            System.out.println("2. Operator Login");
+            System.out.println("3. Register Admin");
             System.out.println("0. Exit");
             System.out.print("Enter your choice: ");
             if (!scanner.hasNextLine()) return null;
             String choice = scanner.nextLine().trim();
-            if (choice.equals("0")) return null;
-            if (!choice.equals("1")) {
-                System.out.println("Invalid choice.");
-                continue;
-            }
 
-            System.out.print("Username: ");
-            if (!scanner.hasNextLine()) return null;
-            String username = scanner.nextLine();
-            char[] password = readPassword();
-            if (password == null) return null;
             try {
-                Role role = auth.login(username, password);
-                if (role != null) {
-                    return role;
+                if (choice.equals("0")) return null;
+                if (choice.equals("3")) {
+                    if (auth.adminExists()) {
+                        System.out.println("An admin already exists. Choose Admin Login.");
+                    } else {
+                        register(null);
+                    }
+                    continue;
                 }
-                System.out.println("Invalid username or password.");
+                if (!choice.equals("1") && !choice.equals("2")) {
+                    System.out.println("Invalid choice.");
+                    continue;
+                }
+                Role role = choice.equals("1") ? Role.ADMIN : Role.OPERATOR;
+                System.out.print("Username: ");
+                String username = scanner.nextLine();
+                String password = readPassword("Password: ");
+                User user = auth.login(username, password, role);
+                if (user != null) return user;
+                System.out.println("Invalid username, password or role.");
+            } catch (IllegalArgumentException e) {
+                System.out.println(e.getMessage());
             } catch (SQLException e) {
-                System.out.println("Login unavailable. Check MySQL, db.properties and database/schema.sql.");
-            } finally {
-                Arrays.fill(password, '\0');
+                System.out.println("Check MySQL, database/schema.sql and the tagnex_phase2 URL in db.properties.");
             }
         }
     }
 
-    private char[] readPassword() {
+    public void manageOperators(User admin) {
+        if (admin.getRole() != Role.ADMIN) return;
+        while (true) {
+            System.out.println("\n--- Employee Management ---");
+            System.out.println("1. Register Operator");
+            System.out.println("2. View Operators");
+            System.out.println("0. Back");
+            System.out.print("Enter your choice: ");
+            String choice = scanner.nextLine().trim();
+            try {
+                switch (choice) {
+                    case "0" -> { return; }
+                    case "1" -> register(admin);
+                    case "2" -> {
+                        List<User> operators = auth.listOperators(admin);
+                        if (operators.isEmpty()) System.out.println("No operators yet.");
+                        for (User operator : operators) {
+                            System.out.println(operator.getId() + " | " + operator.getUsername()
+                                    + " | " + operator.getRole());
+                        }
+                    }
+                    default -> System.out.println("Invalid choice.");
+                }
+            } catch (IllegalArgumentException e) {
+                System.out.println(e.getMessage());
+            } catch (SQLException e) {
+                System.out.println("Could not access employee accounts. Check MySQL.");
+            }
+        }
+    }
+
+    private void register(User currentUser) throws SQLException {
+        System.out.println("Local demo only. Passwords are stored as plain text. Use a dummy password.");
+        System.out.print("New username: ");
+        String username = scanner.nextLine();
+        String password = readPassword("New password (8-128 characters): ");
+        String confirm = readPassword("Confirm password: ");
+        if (!password.equals(confirm)) {
+            System.out.println("Passwords do not match.");
+            return;
+        }
+        if (currentUser == null) {
+            auth.registerAdmin(username, password);
+            System.out.println("Admin registered. Choose Admin Login.");
+        } else {
+            auth.addOperator(currentUser, username, password);
+            System.out.println("Operator registered.");
+        }
+    }
+
+    private String readPassword(String prompt) {
         Console console = System.console();
         if (console != null) {
-            return console.readPassword("Password: ");
+            char[] password = console.readPassword("%s", prompt);
+            if (password == null) throw new NoSuchElementException();
+            return new String(password);
         }
-        System.out.print("Password (input may be visible): ");
-        return scanner.hasNextLine() ? scanner.nextLine().toCharArray() : null;
+        System.out.print(prompt);
+        return scanner.nextLine();
     }
 }

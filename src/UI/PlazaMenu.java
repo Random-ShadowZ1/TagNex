@@ -8,8 +8,6 @@ import model.TollLane;
 import model.TollPlaza;
 import service.PlazaService;
 
-import util.IdGenerator;
-
 public class PlazaMenu {
 
     private final Scanner scanner;
@@ -43,8 +41,6 @@ public class PlazaMenu {
 
             switch (choice) {
                 case "1" -> {
-                    String id = IdGenerator.nextPlazaId();
-                    System.out.println("Generated Plaza ID: " + id);
                     System.out.print("Enter Plaza Name: ");
 
                     if (!scanner.hasNextLine()) return;
@@ -52,7 +48,7 @@ public class PlazaMenu {
                     String name = scanner.nextLine().trim();
 
                     try {
-                        TollPlaza plaza = plazaService.add(id, name);
+                        TollPlaza plaza = plazaService.add(name);
                         System.out.println("Plaza added: "
                                 + plaza.getPlazaId() + " - " + plaza.getName());
                         System.out.println("Automatically created lanes:");

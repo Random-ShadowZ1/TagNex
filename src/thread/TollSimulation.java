@@ -10,7 +10,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -19,6 +18,7 @@ import java.util.concurrent.Future;
 
 public class TollSimulation {
 
+    public static final int MAX_WORKERS = 10;
     private final PaymentProcessor processor;
 
     public TollSimulation(PaymentProcessor processor) {
@@ -41,8 +41,7 @@ public class TollSimulation {
         try {
             List<Future<TollReceipt>> results = new ArrayList<>();
             for (TollRequest request : requests) {
-                Callable<TollReceipt> task = () -> processor.process(request);
-                results.add(executor.submit(task));
+                results.add(executor.submit(new TollTask(processor, request)));
             }
 
             for (int i = 0; i < results.size(); i++) {
@@ -55,7 +54,7 @@ public class TollSimulation {
                 }
             }
         } finally {
-            executor.shutdown();
+            shutdownExecutor(executor);
         }
     }
 
@@ -80,12 +79,7 @@ public class TollSimulation {
         try {
             List<Future<TollReceipt>> results = new ArrayList<>();
             for (int i = 0; i < 5; i++) {
-                Callable<TollReceipt> task = () -> {
-                    ready.countDown();
-                    start.await();
-                    return processor.process(request);
-                };
-                results.add(executor.submit(task));
+                results.add(executor.submit(new TollTask(processor, request, ready, start)));
             }
 
             ready.await();
@@ -101,7 +95,7 @@ public class TollSimulation {
             }
         } finally {
             start.countDown();
-            executor.shutdown();
+            shutdownExecutor(executor);
         }
     }
 
@@ -109,8 +103,8 @@ public class TollSimulation {
         if (requests == null || requests.length == 0) {
             throw new IllegalArgumentException("At least one toll request is required.");
         }
-        if (workerCount <= 0) {
-            throw new IllegalArgumentException("Worker count must be positive.");
+        if (workerCount < 1 || workerCount > MAX_WORKERS) {
+            throw new IllegalArgumentException("Choose between 1 and " + MAX_WORKERS + " workers.");
         }
 
         Set<String> passageIds = new HashSet<>();
@@ -130,8 +124,7 @@ public class TollSimulation {
         try {
             List<Future<TollReceipt>> results = new ArrayList<>();
             for (TollRequest request : requests) {
-                Callable<TollReceipt> task = () -> processor.process(request);
-                results.add(executor.submit(task));
+                results.add(executor.submit(new TollTask(processor, request)));
             }
 
             for (int i = 0; i < results.size(); i++) {
@@ -165,16 +158,20 @@ public class TollSimulation {
             System.out.println("Total revenue: " + Money.format(totalRevenuePaise));
             System.out.println("Total execution time: " + elapsedMillis + " ms");
         } finally {
-            executor.shutdown();
-            try {
-                if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
-                    executor.shutdownNow();
-                }
-            } catch (InterruptedException e) {
+            shutdownExecutor(executor);
+        }
+    }
+
+    private void shutdownExecutor(ExecutorService executor) throws InterruptedException {
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(1, TimeUnit.MINUTES)) {
                 executor.shutdownNow();
-                Thread.currentThread().interrupt();
-                throw e;
             }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+            throw e;
         }
     }
 
@@ -196,7 +193,16 @@ public class TollSimulation {
         System.out.println("  Tag ID: " + transaction.getTagId());
         System.out.println("  Plaza ID: " + transaction.getPlazaId());
         System.out.println("  Lane ID: " + transaction.getLaneId());
-        System.out.println("  Amount: " + Money.format(transaction.getAmount()));
+
+        if (receipt.isReplay()) {
+            System.out.println("  Amount deducted: " + Money.format(0)
+                    + " (Original fee: " + Money.format(transaction.getAmount()) + ")");
+        } else if ("SUCCESS".equals(transaction.getStatus())) {
+            System.out.println("  Amount deducted: " + Money.format(transaction.getAmount()));
+        } else {
+            System.out.println("  Amount deducted: " + Money.format(0)
+                    + " (Attempted: " + Money.format(transaction.getAmount()) + ")");
+        }
         System.out.println("  Balance after: " + Money.format(transaction.getBalanceAfter()));
 
         /*

@@ -19,6 +19,20 @@ import model.TransactionStatus;
 
 public class TransactionDAO {
 
+    // Read the same MySQL time that history and duplicate receipts will show.
+    private LocalDateTime savedTime(Connection connection, long id) throws SQLException {
+        String query = "SELECT created_at FROM transactions WHERE transaction_id = ?";
+        try (PreparedStatement ps = connection.prepareStatement(query)) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    throw new SQLException("Saved transaction not found.");
+                }
+                return rs.getTimestamp("created_at").toLocalDateTime();
+            }
+        }
+    }
+
     public TollTransaction insertToll(
             Connection connection,
             String walletId,
@@ -67,8 +81,9 @@ public class TransactionDAO {
 
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 if (rs.next()) {
+                    long id = rs.getLong(1);
                     return new TollTransaction(
-                            "TOLL-" + rs.getLong(1),
+                            "TOLL-" + id,
                             walletId.trim().toUpperCase(Locale.ROOT),
                             amountPaise,
                             balanceAfterPaise,
@@ -77,7 +92,8 @@ public class TransactionDAO {
                             tagId.trim().toUpperCase(Locale.ROOT),
                             plazaId.trim(),
                             laneId,
-                            message);
+                            message,
+                            savedTime(connection, id));
                 }
             }
         }
@@ -116,12 +132,14 @@ public class TransactionDAO {
 
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 if (rs.next()) {
+                    long id = rs.getLong(1);
                     return new RechargeTransaction(
-                            "TXN-" + rs.getLong(1),
+                            "TXN-" + id,
                             walletId.trim().toUpperCase(Locale.ROOT),
                             amountPaise,
                             balanceAfterPaise,
-                            TransactionStatus.SUCCESS.name());
+                            TransactionStatus.SUCCESS.name(),
+                            savedTime(connection, id));
                 }
             }
         }

@@ -1,14 +1,13 @@
 @echo off
 setlocal
+rem Run from the project folder so Java can find lib and db.properties.
 cd /d "%~dp0"
 if not exist "lib\mysql-connector-j-*.jar" (
     echo Missing MySQL Connector/J in lib.
     exit /b 1
 )
-javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src src/app/TagNexApplication.java src/app/SetupUsers.java
+rem Compile the main class and its dependencies into bin.
+javac --release 17 -encoding UTF-8 -cp "lib/*" -d bin -sourcepath src src/app/TagNexApplication.java
 if errorlevel 1 exit /b 1
-if /i "%~1"=="--setup" (
-    java -cp "bin;lib/*" app.SetupUsers
-) else (
-    java -cp "bin;lib/*" app.TagNexApplication
-)
+rem Start the app with the compiled classes and the MySQL driver.
+java -cp "bin;lib/*" app.TagNexApplication

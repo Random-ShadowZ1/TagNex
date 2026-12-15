@@ -2,6 +2,7 @@
 package UI;
 
 import model.Money;
+import model.RecordNotFoundException;
 import model.Tag;
 import model.TollTransaction;
 import model.Transaction;
@@ -272,13 +273,7 @@ public class ReportMenu {
 
         try {
 
-            Tag tag = tags.find(toll.getTagId());
-            Vehicle vehicle = null;
-
-            if (tag != null) {
-                vehicle = vehicles.findVehicleByRegistration(
-                        tag.getRegistrationNumber());
-            }
+            Vehicle vehicle = findVehicleForTag(toll.getTagId());
 
             String registration = vehicle == null
                     ? "N/A"
@@ -343,33 +338,26 @@ public class ReportMenu {
 
     private void printTransaction(Transaction transaction) {
 
+        if (transaction instanceof TollTransaction toll) {
+            printTollTransaction(toll);
+            return;
+        }
+
         System.out.println("----------------------------------");
         System.out.println(
                 "Transaction ID: " + transaction.getTransactionId());
+        System.out.println("Transaction Type: WALLET RECHARGE");
         System.out.println(
                 "Amount: " + Money.format(transaction.getAmount()));
         System.out.println(
                 "Balance After: " + Money.format(transaction.getBalanceAfter()));
         System.out.println("Status: " + transaction.getStatus());
-
-        if (transaction instanceof TollTransaction toll) {
-            printTollTransaction(toll);
-        } else {
-            System.out.println("Transaction Type: WALLET RECHARGE");
-        }
-
         System.out.println("Date/Time: " + transaction.getTimestamp());
     }
 
     private void printTollTransaction(TollTransaction toll) {
 
-        Tag tag = tags.find(toll.getTagId());
-        Vehicle vehicle = null;
-
-        if (tag != null) {
-            vehicle = vehicles.findVehicleByRegistration(
-                    tag.getRegistrationNumber());
-        }
+        Vehicle vehicle = findVehicleForTag(toll.getTagId());
 
         System.out.println("----------------------------------");
         System.out.println(
@@ -387,12 +375,26 @@ public class ReportMenu {
         System.out.println("Tag ID: " + toll.getTagId());
         System.out.println("Plaza ID: " + toll.getPlazaId());
         System.out.println("Lane ID: " + toll.getLaneId());
-        System.out.println(
-                "Amount Deducted: " + Money.format(toll.getAmount()));
+
+        boolean isSuccess = "SUCCESS".equalsIgnoreCase(toll.getStatus());
+        System.out.println("Amount Deducted: " + (isSuccess
+                ? Money.format(toll.getAmount())
+                : Money.format(0) + " (Attempted: " + Money.format(toll.getAmount()) + ")"));
         System.out.println(
                 "Balance After: " + Money.format(toll.getBalanceAfter()));
         System.out.println("Status: " + toll.getStatus());
         System.out.println("Message: " + toll.getMessage());
         System.out.println("Date/Time: " + toll.getTimestamp());
+    }
+
+    private Vehicle findVehicleForTag(String tagId) {
+        try {
+            Tag tag = tags.find(tagId);
+            return tag == null
+                    ? null
+                    : vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
+        } catch (RecordNotFoundException e) {
+            return null;
+        }
     }
 }

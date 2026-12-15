@@ -14,5 +14,10 @@ sources.txt
 # Local MySQL credentials
 /db.properties
 
+# Personal JDBC practice
+/docs/JDBC_Notes.md
+/docs/JdbcLab.java
+
 # Local exports and team planning files
 /output/
+/receipts/

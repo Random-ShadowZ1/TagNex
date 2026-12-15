@@ -6,6 +6,7 @@ import database.DBConnection;
 import model.Tag;
 import model.TagInactiveException;
 import model.TagStatus;
+import model.TollLane;
 import model.TollReceipt;
 import model.TollRequest;
 import model.TollTransaction;
@@ -60,8 +61,14 @@ public class TollPaymentService implements PaymentProcessor {
         if (plazas.find(request.getPlazaId()) == null) {
             throw new IllegalArgumentException("Toll plaza not found");
         }
-        if (plazas.findLane(request.getLaneId(), request.getPlazaId()) == null) {
+        TollLane lane = plazas.findLane(request.getLaneId(), request.getPlazaId());
+        if (lane == null) {
             throw new IllegalArgumentException("Lane does not belong to this toll plaza");
+        }
+        if (!lane.getCategory().equalsIgnoreCase(vehicle.getCategory())) {
+            throw new IllegalArgumentException(
+                    "Lane " + lane.getLaneId() + " is configured for " + lane.getCategory()
+                            + ", not " + vehicle.getCategory());
         }
 
         long plazaDatabaseId = plazas.databaseId(request.getPlazaId());
@@ -178,7 +185,8 @@ public class TollPaymentService implements PaymentProcessor {
                 previous.getTagId(),
                 request.getPlazaId(),
                 previous.getLaneId(),
-                previous.getMessage());
+                previous.getMessage(),
+                previous.getTimestamp());
         addTransactionOnce(replay);
         return new TollReceipt(replay, true);
     }

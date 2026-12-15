@@ -5,11 +5,14 @@ import UI.PlazaMenu;
 import UI.RegistrationMenu;
 import UI.ReportMenu;
 import UI.TollMenu;
+import UI.TollRateMenu;
 import UI.WalletTagMenu;
 import java.util.NoSuchElementException;
 import java.util.Scanner;
 import model.Role;
+import model.User;
 import service.AuthService;
+import service.CSVImportService;
 import service.OwnerService;
 import service.PaymentProcessor;
 import service.PlazaService;
@@ -21,8 +24,6 @@ import service.VehicleService;
 import service.WalletService;
 import storage.InMemoryStore;
 import util.InputReader;
-import UI.TollRateMenu;
-import service.CSVImportService;
 
 public class TagNexApplication {
 
@@ -31,6 +32,9 @@ public class TagNexApplication {
             run(scanner);
         } catch (NoSuchElementException e) {
             System.out.println("Input closed.");
+        } catch (IllegalStateException e) {
+            System.out.println(e.getMessage());
+            System.out.println("Run database/schema.sql and check the tagnex_phase2 URL in db.properties.");
         }
     }
 
@@ -38,8 +42,8 @@ public class TagNexApplication {
         InMemoryStore store = new InMemoryStore();
         OwnerService owners = new OwnerService();
         VehicleService vehicles = new VehicleService();
-        WalletService wallets = new WalletService(store);
-        TagService tags = new TagService(store, vehicles, wallets);
+        WalletService wallets = new WalletService();
+        TagService tags = new TagService();
         PlazaService plazas = new PlazaService(store);
         TollRateService rates = new TollRateService(store, plazas);
         PaymentProcessor payments = new TollPaymentService(store, tags, vehicles, wallets, plazas, rates);
@@ -55,8 +59,10 @@ public class TagNexApplication {
         ReportMenu reportMenu = new ReportMenu(input, reports, wallets, tags, vehicles);
 
         while (true) {
-            Role role = login.run();
-            if (role == null) return;
+            User user = login.run();
+            if (user == null) return;
+            Role role = user.getRole();
+            System.out.println("Welcome, " + user.getUsername() + "!");
 
             while (true) {
                 System.out.println("\n=== TagNex | " + role + " ===");
@@ -69,6 +75,7 @@ public class TagNexApplication {
                     System.out.println("6. Traffic Simulation");
                 }
                 System.out.println("7. Logout");
+                if (role == Role.ADMIN) System.out.println("8. Employee Management");
                 System.out.println("0. Exit");
                 System.out.print("Enter your choice: ");
                 if (!scanner.hasNextLine()) return;
@@ -90,6 +97,7 @@ public class TagNexApplication {
                         case "4" -> tollMenu.run(role);
                         case "5" -> reportMenu.run();
                         case "6" -> tollMenu.runSimulation(role);
+                        case "8" -> login.manageOperators(user);
                         default -> System.out.println("Invalid choice.");
                     }
                 } catch (InterruptedException e) {

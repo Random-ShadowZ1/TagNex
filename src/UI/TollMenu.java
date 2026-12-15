@@ -1,6 +1,7 @@
 
 package UI;
 
+import model.RecordNotFoundException;
 import model.Role;
 import model.Tag;
 import model.TollLane;
@@ -329,8 +330,10 @@ public class TollMenu {
         int requestCount =
                 readPositiveInteger("Enter total number of toll requests: ");
 
-        int workerCount =
-                readPositiveInteger("Enter number of worker threads: ");
+        int workerCount = readPositiveInteger("Worker threads (1-" + TollSimulation.MAX_WORKERS + "): ");
+        while (workerCount > TollSimulation.MAX_WORKERS) {
+            workerCount = readPositiveInteger("Enter at most " + TollSimulation.MAX_WORKERS + " workers: ");
+        }
 
         List<Tag> activeTags = new ArrayList<>();
 
@@ -550,10 +553,7 @@ public class TollMenu {
             return;
         }
 
-        Tag tag = tags.find(toll.getTagId());
-        Vehicle vehicle = tag == null
-                ? null
-                : vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
+        Vehicle vehicle = findVehicleForTag(toll.getTagId());
 
         String registration = vehicle == null ? "N/A" : vehicle.getRegistrationNumber();
         String category = vehicle == null ? "N/A" : vehicle.getCategory();
@@ -595,13 +595,28 @@ public class TollMenu {
         return toll;
     }
 
+    private Vehicle findVehicleForTag(String tagId) {
+        try {
+            Tag tag = tags.find(tagId);
+            return tag == null
+                    ? null
+                    : vehicles.findVehicleByRegistration(tag.getRegistrationNumber());
+        } catch (RecordNotFoundException e) {
+            return null;
+        }
+    }
+
     private void printTollSummary(TollTransaction toll) {
         System.out.println("Transaction ID: " + toll.getTransactionId());
         System.out.println("Passage ID: " + toll.getPassageId());
         System.out.println("Tag ID: " + toll.getTagId());
         System.out.println("Plaza ID: " + toll.getPlazaId());
         System.out.println("Lane ID: " + toll.getLaneId());
-        System.out.println("Amount: " + model.Money.format(toll.getAmount()));
+
+        boolean isSuccess = "SUCCESS".equalsIgnoreCase(toll.getStatus());
+        System.out.println("Amount Deducted: " + (isSuccess
+                ? model.Money.format(toll.getAmount())
+                : model.Money.format(0) + " (Attempted: " + model.Money.format(toll.getAmount()) + ")"));
         System.out.println("Balance After: " + model.Money.format(toll.getBalanceAfter()));
         System.out.println("Status: " + toll.getStatus());
         System.out.println("Message: " + toll.getMessage());

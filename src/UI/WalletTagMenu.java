@@ -92,8 +92,7 @@ public class WalletTagMenu {
 
                     try {
                         long amountPaise = Money.parse(amountStr);
-                        walletService.recharge(walletId, amountPaise);
-                        Wallet wallet = walletService.find(walletId);
+                        Wallet wallet = walletService.recharge(walletId, amountPaise);
                         System.out.println("Wallet recharged successfully.");
                         System.out.println("Amount added: " + Money.format(amountPaise));
                         System.out.println("New balance: " + Money.format(wallet.getBalance()));

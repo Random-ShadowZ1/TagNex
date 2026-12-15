@@ -38,6 +38,7 @@ public class CSVImportService {
 
         List<TollRate> parsedRates = new ArrayList<>();
         int lineNumber = 0;
+        boolean headerChecked = false;
 
         try (BufferedReader reader =
                      Files.newBufferedReader(Path.of(filePath))) {
@@ -53,11 +54,12 @@ public class CSVImportService {
                     continue;
                 }
 
-                // Skip CSV header
-                if (lineNumber == 1
-                        && line.trim().equalsIgnoreCase(
-                        "PlazaID,Category,Amount")) {
-                    continue;
+                // Skip optional CSV header on the first non-blank line
+                if (!headerChecked) {
+                    headerChecked = true;
+                    if (line.trim().equalsIgnoreCase("PlazaID,Category,Amount")) {
+                        continue;
+                    }
                 }
 
                 String[] values = line.split(",", -1);
@@ -82,6 +84,10 @@ public class CSVImportService {
                                     + ": " + e.getMessage(), e);
                 }
             }
+        }
+
+        if (parsedRates.isEmpty()) {
+            throw new IOException("CSV file contains no toll rates to import.");
         }
 
         try {

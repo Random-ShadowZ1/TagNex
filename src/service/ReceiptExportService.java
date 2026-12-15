@@ -9,10 +9,16 @@ import java.nio.file.Path;
 
 public class ReceiptExportService {
 
-    private static final Path RECEIPT_FOLDER =
-            Path.of("receipts");
-
+    private final Path receiptFolder;
     private final ReceiptFileWriter fileWriter = new ReceiptFileWriter();
+
+    public ReceiptExportService() {
+        this(Path.of("receipts"));
+    }
+
+    public ReceiptExportService(Path receiptFolder) {
+        this.receiptFolder = receiptFolder;
+    }
 
     public Path export(
             TollTransaction transaction,
@@ -31,7 +37,7 @@ public class ReceiptExportService {
         String transactionId = transaction.getTransactionId();
         String safeFileName = transactionId.replaceAll("[^A-Za-z0-9._-]", "_");
 
-        Path receiptFile = RECEIPT_FOLDER.resolve(safeFileName + ".txt");
+        Path receiptFile = receiptFolder.resolve(safeFileName + ".txt");
 
         StringBuilder content = new StringBuilder();
 
